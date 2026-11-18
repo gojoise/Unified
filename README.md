@@ -133,7 +133,7 @@ Menu dédié accessible depuis la bibliothèque, réparti en trois onglets. Chaq
 | --- | --- |
 | **Général** | Notifications, confirmation avant suppression, emplacements de recherche (+ « Scanner maintenant »), scan au démarrage, réinitialisation des mémoires de recherche |
 | **Apparence** | Thème sombre |
-| **Système** | Mises à jour automatiques, lancement au démarrage de Windows, minimisation dans le tray, comportement au lancement d'un jeu |
+| **Système** | Mises à jour automatiques, lancement au démarrage de Windows, minimisation dans le tray, comportement au lancement d'un jeu, effacement des données utilisateur (avec confirmation, puis redémarrage) |
 
 > ⚠️ Le thème sombre, les mises à jour automatiques et le lancement au démarrage de Windows sont présents dans l'interface et persistés, mais pas encore appliqués — voir la [roadmap](#-roadmap).
 

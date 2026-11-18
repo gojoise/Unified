@@ -44,4 +44,5 @@ interface IpcRendererWithCustomMethods extends import('electron').IpcRenderer {
   saveSettingValue: (code: string, value: any) => Promise<void>;
   addSearchLocation: () => Promise<string | null>;
   getSettingValue: (code: string) => Promise<any>;
+  clearUserData: () => Promise<void>;
 }

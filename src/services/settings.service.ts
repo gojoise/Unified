@@ -120,3 +120,11 @@ export async function forgetPaths(
   store[key] = [];
   await saveSettingValue(key, []);
 }
+
+/**
+ * Efface toutes les données utilisateur. L'application redémarre aussitôt :
+ * la promesse ne se résout donc qu'en cas d'échec, qu'elle rejette.
+ */
+export async function clearUserData(): Promise<void> {
+  return window.ipcRenderer.clearUserData();
+}

@@ -70,4 +70,6 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   addSearchLocation: () => ipcRenderer.invoke('add-search-location'),
   /** Retourne la valeur d'un paramètre par son code. */
   getSettingValue: (code: string) => ipcRenderer.invoke('get-setting-value', code),
+  /** Efface bibliothèque, paramètres et caches, puis redémarre l'application. */
+  clearUserData: () => ipcRenderer.invoke('clear-user-data'),
 })

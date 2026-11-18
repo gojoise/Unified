@@ -236,12 +236,64 @@
                   density="comfortable"
                 ></v-select>
               </v-col>
+
+              <v-divider class="my-4"></v-divider>
+
+              <v-col cols="12">
+                <div class="text-h6 mb-1">Données utilisateur</div>
+                <div class="text-body-2 text-medium-emphasis mb-3">
+                  Bibliothèque, paramètres et images téléchargées. Les effacer
+                  remet Unified dans l'état d'une première installation.
+                </div>
+                <v-btn
+                  color="error"
+                  variant="tonal"
+                  prepend-icon="mdi-delete-forever"
+                  @click="clearDialog = true"
+                >
+                  Effacer les données utilisateur
+                </v-btn>
+              </v-col>
             </v-row>
           </v-card-text>
         </v-card>
       </v-tabs-window-item>
     </v-tabs-window>
   </div>
+
+  <v-dialog v-model="clearDialog" max-width="480" persistent>
+    <v-card>
+      <v-card-title class="text-h6">
+        <v-icon color="error" class="mr-2">mdi-delete-alert</v-icon>
+        Effacer les données utilisateur
+      </v-card-title>
+      <v-card-text>
+        Seront supprimés :
+        <ul class="ml-6 my-2">
+          <li>la bibliothèque : jeux ajoutés, favoris, dates de lancement</li>
+          <li>les paramètres et les emplacements de recherche</li>
+          <li>les jeux écartés et les dossiers exclus des recherches</li>
+          <li>la taille et la position de la fenêtre</li>
+          <li>les images de jeux téléchargées</li>
+        </ul>
+        Les jeux eux-mêmes ne sont pas désinstallés. Unified redémarrera
+        aussitôt. Cette action est irréversible.
+      </v-card-text>
+      <v-card-actions>
+        <v-spacer></v-spacer>
+        <v-btn variant="text" :disabled="clearing" @click="clearDialog = false"
+          >Annuler</v-btn
+        >
+        <v-btn
+          color="error"
+          variant="tonal"
+          :loading="clearing"
+          @click="onClearUserData"
+          >Tout effacer</v-btn
+        >
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 </template>
 
 <script lang="ts">

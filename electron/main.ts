@@ -5,6 +5,7 @@ import { loadSettings, saveSettingValue, addSearchLocation, getSettingValue } fr
 import { scanLocations, abortScan } from './gameScanner'
 import { loadWindowState, trackWindowState, MIN_WINDOW_SIZE } from './windowState'
 import { openGameDatabase } from './gameDb/gameDatabase'
+import { clearUserDataAndRelaunch } from './userData'
 import path from 'node:path'
 
 
@@ -289,4 +290,7 @@ ipcMain.handle('add-search-location', async () => {
 });
 ipcMain.handle('get-setting-value', (_event, code: string) => {
   return getSettingValue(code);
+});
+ipcMain.handle('clear-user-data', () => {
+  clearUserDataAndRelaunch();
 });

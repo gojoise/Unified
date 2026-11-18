@@ -5,6 +5,7 @@ import {
   addLocation,
   removeLocation,
   forgetPaths,
+  clearUserData,
 } from '../services/settings.service';
 import { useScan } from '../services/scan.service';
 import { useNotification } from '../services/notification.service';
@@ -69,6 +70,21 @@ export default {
       notifySuccess('Les jeux concernés seront de nouveau proposés');
     };
 
+    const clearDialog = ref(false);
+    const clearing = ref(false);
+
+    /** En cas de succès l'application redémarre : seul l'échec revient ici. */
+    const onClearUserData = async () => {
+      clearing.value = true;
+      try {
+        await clearUserData();
+      } catch {
+        clearing.value = false;
+        clearDialog.value = false;
+        notifyError("Impossible d'effacer les données utilisateur");
+      }
+    };
+
     const gameStartBehaviorOptions: {
       title: string;
       value: GameStartBehavior;
@@ -89,6 +105,9 @@ export default {
       onDeleteLocation,
       onScanNow,
       onForget,
+      clearDialog,
+      clearing,
+      onClearUserData,
     };
   },
 };
