@@ -1,5 +1,5 @@
 import { createApp } from 'vue';
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHashHistory } from 'vue-router';
 import 'vuetify/styles';
 import { createVuetify } from 'vuetify';
 import * as components from 'vuetify/components';
@@ -15,8 +15,11 @@ import Settings from './components/settings.vue';
 import Unified from './components/unified.vue';
 
 // Configure Vue Router
+// Historique par hash : en production la page est chargée en file://, où
+// createWebHistory lirait le chemin du fichier (/C:/.../index.html) comme route
+// et n'afficherait rien.
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHashHistory(),
   routes: [
     {
       path: '/',
