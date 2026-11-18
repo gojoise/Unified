@@ -33,6 +33,8 @@ const ROMAN_NUMERALS: Record<string, string> = {
  */
 export function toMatchKey(title: string): string {
   return title
+    // Avant NFKD, qui les développerait en lettres : « SPORE™ » donnerait « sporetm ».
+    .replace(/[™®©℠]/g, '')
     .normalize('NFKD')
     // Accents latins seulement : le dakuten japonais est aussi un signe
     // combinant, et le retirer changerait la syllabe (ジ → シ).

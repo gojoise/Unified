@@ -2,6 +2,7 @@ import fs from "fs";
 import { dialog, app } from "electron";
 import { shell } from "electron";
 import path from "path";
+import { recognizeGame, type StoreRef } from "./gameDb/gameDatabase";
 
 /** Entrée persistée dans user-library.json. */
 export interface GameEntry {
@@ -11,6 +12,8 @@ export interface GameEntry {
     lastLaunched: string | null;
     /** Épinglé : le jeu est placé en tête de la grille. */
     favorite: boolean;
+    /** Fiche IGDB reconnue à l'ajout — absente si le jeu n'est pas dans la base. */
+    igdbId?: number;
 }
 
 const userDataPath = app.getPath('userData');
@@ -46,7 +49,8 @@ export function extractExeIcon(exePath: string): Promise<string> {
 /**
  * Construit une entrée de bibliothèque à partir d'un chemin d'exécutable.
  * Commun à l'ajout manuel et au scan semi-automatique : extraction de l'icône
- * depuis le .exe et détection du titre.
+ * depuis le .exe, détection du titre puis reconnaissance dans la base IGDB,
+ * dont le titre l'emporte sur celui détecté.
  */
 export async function createGameEntry(
     exePath: string,
@@ -55,13 +59,16 @@ export async function createGameEntry(
 ): Promise<GameEntry> {
     // Les jeux Xbox n'embarquent pas leur icône dans le .exe : le scan la fournit.
     const gameIcon = forcedIcon || (await extractExeIcon(exePath));
+    const detectedTitle = forcedTitle?.trim() || extractGameTitle(exePath);
+    const match = recognizeGame({ title: detectedTitle, storeRef: detectStoreRef(exePath) });
 
     return {
-        title: forcedTitle?.trim() || extractGameTitle(exePath),
+        title: match?.title ?? detectedTitle,
         path: exePath,
         gameIcon,
         lastLaunched: null as string | null,
         favorite: false,
+        ...(match && { igdbId: match.igdbId }),
     };
 }
 
@@ -181,15 +188,36 @@ export function extractGameTitle(exePath: string): string {
         ?? normalizeTitle(path.basename(exePath, path.extname(exePath)));
 }
 
+/**
+ * Identifiant de store du jeu, premier niveau de la reconnaissance IGDB : il
+ * désigne la fiche sans ambiguïté, là où le titre peut être approximatif.
+ * Lu dans les mêmes manifestes que le titre.
+ */
+export function detectStoreRef(exePath: string): StoreRef | null {
+    const appId = findSteamManifest(exePath)?.match(/"appid"\s+"(\d+)"/)?.[1];
+    if (appId) return { store: 'steam', uid: appId };
+
+    const gogId = findGogInfoFile(exePath)?.match(/goggame-(\d+)\.info$/i)?.[1];
+    if (gogId) return { store: 'gog', uid: gogId };
+
+    const xboxDir = findXboxManifestDir(path.dirname(exePath));
+    const config = xboxDir ? readTextFile(path.join(xboxDir, 'MicrosoftGame.Config')) : null;
+    const storeId = config?.match(/<StoreId>\s*([^<\s]+)\s*<\/StoreId>/i)?.[1];
+    if (storeId) return { store: 'microsoft', uid: storeId };
+
+    return null;
+}
+
 /** Manifestes d'un package Xbox / Microsoft Store, du plus au moins fiable. */
 export const XBOX_MANIFESTS = ['MicrosoftGame.Config', 'appxmanifest.xml'];
 
 /**
- * Nombre de niveaux remontés depuis le dossier du .exe pour trouver le manifeste.
+ * Nombre de niveaux remontés depuis le dossier du .exe pour trouver un manifeste
+ * (Xbox, GOG).
  * Le cas courant est <Jeu>/Content/jeu.exe, mais certains titres rangent leur
  * binaire un cran plus bas.
  */
-const XBOX_LOOKUP_DEPTH = 3;
+const MANIFEST_LOOKUP_DEPTH = 3;
 
 /**
  * Couche 1 — jeu Xbox / Microsoft Store. Le manifeste GDK vit dans le dossier
@@ -205,7 +233,7 @@ function getXboxTitle(exePath: string): string | null {
 export function findXboxManifestDir(startDir: string): string | null {
     let dir = startDir;
 
-    for (let depth = 0; depth < XBOX_LOOKUP_DEPTH; depth++) {
+    for (let depth = 0; depth < MANIFEST_LOOKUP_DEPTH; depth++) {
         if (XBOX_MANIFESTS.some(name => fs.existsSync(path.join(dir, name)))) return dir;
         const parent = path.dirname(dir);
         if (parent === dir) return null;
@@ -238,15 +266,13 @@ function readTextFile(filePath: string): string | null {
 
 
 /**
- * Couche 2a — cherche un fichier goggame-*.info dans le dossier du .exe
- * et lit le champ "name" (JSON natif, très fiable).
+ * Couche 2a — fichier goggame-*.info du jeu, champ "name" (JSON natif, très fiable).
  */
 function getGogTitle(exePath: string): string | null {
     try {
-        const dir = path.dirname(exePath);
-        const gogFile = fs.readdirSync(dir).find(f => /^goggame-\d+\.info$/.test(f));
+        const gogFile = findGogInfoFile(exePath);
         if (!gogFile) return null;
-        const data = JSON.parse(fs.readFileSync(path.join(dir, gogFile), 'utf-8'));
+        const data = JSON.parse(fs.readFileSync(gogFile, 'utf-8'));
         return data.name || null;
     } catch {
         return null;
@@ -254,10 +280,38 @@ function getGogTitle(exePath: string): string | null {
 }
 
 /**
- * Couche 2b — remonte jusqu'au dossier steamapps/ dans l'arborescence,
- * trouve l'appmanifest_*.acf correspondant et lit le champ "name".
+ * Le goggame-*.info est à la racine du jeu, alors que l'exécutable peut être
+ * rangé plus bas (Binaries\Win32) : on remonte comme pour le manifeste Xbox.
+ */
+function findGogInfoFile(exePath: string): string | null {
+    let dir = path.dirname(exePath);
+
+    for (let depth = 0; depth < MANIFEST_LOOKUP_DEPTH; depth++) {
+        try {
+            const gogFile = fs.readdirSync(dir).find(f => /^goggame-\d+\.info$/i.test(f));
+            if (gogFile) return path.join(dir, gogFile);
+        } catch {
+            return null;
+        }
+        const parent = path.dirname(dir);
+        if (parent === dir) return null;
+        dir = parent;
+    }
+    return null;
+}
+
+/**
+ * Couche 2b — appmanifest_*.acf du jeu Steam, champ "name".
  */
 function getSteamTitle(exePath: string): string | null {
+    return findSteamManifest(exePath)?.match(/"name"\s+"([^"]+)"/)?.[1] ?? null;
+}
+
+/**
+ * Remonte jusqu'au dossier steamapps/ dans l'arborescence et retourne le
+ * contenu de l'appmanifest_*.acf dont l'installdir correspond au jeu.
+ */
+function findSteamManifest(exePath: string): string | null {
     try {
         const parts = path.normalize(exePath).split(path.sep);
         const steamappsIdx = parts.findIndex(p => p.toLowerCase() === 'steamapps');
@@ -273,10 +327,7 @@ function getSteamTitle(exePath: string): string | null {
         for (const acfFile of acfFiles) {
             const content = fs.readFileSync(path.join(steamappsDir, acfFile), 'utf-8');
             const installDirMatch = content.match(/"installdir"\s+"([^"]+)"/);
-            if (installDirMatch?.[1].toLowerCase() === gameDir.toLowerCase()) {
-                const nameMatch = content.match(/"name"\s+"([^"]+)"/);
-                return nameMatch?.[1] ?? null;
-            }
+            if (installDirMatch?.[1].toLowerCase() === gameDir.toLowerCase()) return content;
         }
         return null;
     } catch {

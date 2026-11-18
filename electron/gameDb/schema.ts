@@ -12,7 +12,7 @@
  * À incrémenter à chaque changement du schéma ou de toMatchKey : l'app refuse
  * une base dont la version ne correspond pas plutôt que de mal la lire.
  */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 export const SCHEMA_SQL = `
 CREATE TABLE meta (

@@ -4,6 +4,7 @@ import { addGame,addGames,deleteGame,extractExeIcon,launchGame,loadLibrary,revea
 import { loadSettings, saveSettingValue, addSearchLocation, getSettingValue } from './settings'
 import { scanLocations, abortScan } from './gameScanner'
 import { loadWindowState, trackWindowState, MIN_WINDOW_SIZE } from './windowState'
+import { openGameDatabase } from './gameDb/gameDatabase'
 import path from 'node:path'
 
 
@@ -203,6 +204,14 @@ app.on('activate', () => {
     createWindow()
   }
 })
+
+// Base IGDB : livrée dans resources/ par electron-builder, lue dans data/ en
+// développement (générée par `npm run syncDB`).
+openGameDatabase(
+  app.isPackaged
+    ? path.join(process.resourcesPath, 'games.db')
+    : path.join(process.env.APP_ROOT, 'data', 'games.db')
+)
 
 app.whenReady().then(createWindow)
 
