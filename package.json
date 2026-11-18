@@ -7,7 +7,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc && vite build && electron-builder",
+    "syncDB": "node --disable-warning=ExperimentalWarning scripts/sync-db.ts",
+    "build": "node --disable-warning=ExperimentalWarning scripts/check-db.ts && vue-tsc && vite build && electron-builder",
     "preview": "vite preview",
     "format": "prettier --write 'src/**/*.{ts,vue}'"
   },

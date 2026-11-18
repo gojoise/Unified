@@ -11,6 +11,14 @@
     "dist",
     "dist-electron"
   ],
+  // Base de jeux générée par `npm run syncDB` : hors de l'asar, SQLite a besoin
+  // d'un vrai fichier sur disque.
+  "extraResources": [
+    {
+      "from": "data/games.db",
+      "to": "games.db"
+    }
+  ],
   "mac": {
     "target": [
       "dmg"

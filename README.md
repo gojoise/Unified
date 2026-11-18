@@ -12,7 +12,7 @@
 ![Statut](https://img.shields.io/badge/statut-en%20développement-F9A825?style=for-the-badge)
 ![Plateforme](https://img.shields.io/badge/plateforme-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)
 
-![Electron](https://img.shields.io/badge/Electron-30-47848F?style=flat-square&logo=electron&logoColor=white)
+![Electron](https://img.shields.io/badge/Electron-45-47848F?style=flat-square&logo=electron&logoColor=white)
 ![Vue](https://img.shields.io/badge/Vue-3.4-4FC08D?style=flat-square&logo=vuedotjs&logoColor=white)
 ![Vuetify](https://img.shields.io/badge/Vuetify-3.7-1867C0?style=flat-square&logo=vuetify&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.2-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -173,7 +173,7 @@ npm run dev
 ### Prérequis
 
 - **Windows 10 / 11** (x64)
-- **Node.js** 18 ou supérieur
+- **Node.js** 22.18 ou supérieur (`node:sqlite` et exécution directe des scripts `.ts`)
 - **npm** 9 ou supérieur
 
 ---
@@ -183,7 +183,8 @@ npm run dev
 | Commande | Description |
 | --- | --- |
 | `npm run dev` | Démarre Vite + Electron avec rechargement à chaud |
-| `npm run build` | Vérifie les types (`vue-tsc`), construit et empaquette via `electron-builder` |
+| `npm run syncDB` | Régénère la base de jeux `data/games.db` depuis IGDB |
+| `npm run build` | Vérifie la base de jeux et les types (`vue-tsc`), construit et empaquette via `electron-builder` |
 | `npm run preview` | Prévisualise le build de production |
 | `npm run format` | Formate les fichiers `.ts` et `.vue` de `src/` avec Prettier |
 
@@ -194,6 +195,20 @@ release/0.1.0/Unified-Windows-0.1.0-Setup.exe
 ```
 
 > ⚠️ Unified ne cible actuellement que **Windows x64**. Le support Linux et macOS n'est pas assuré.
+
+### Base de jeux
+
+L'app embarque une base SQLite en lecture seule (`resources/games.db`) qui sert à reconnaître les jeux et à retrouver leur cover. Elle n'est pas versionnée : elle se génère avant chaque build de release.
+
+```bash
+# Une seule fois : identifiants d'une application Twitch (https://api-docs.igdb.com/#account-creation)
+cp .env.local.example .env.local   # puis remplir IGDB_CLIENT_ID et IGDB_CLIENT_SECRET
+
+npm run syncDB   # sync complète, reconstruit data/games.db
+npm run build    # refuse d'empaqueter si la base manque ou n'est pas au bon schéma
+```
+
+La base ne contient que des métadonnées (noms, alias, plateformes, identifiants Steam / GOG / Epic / Microsoft, référence de cover) ; les DLC, mods, épisodes et packs en sont exclus, les éditions gardent leur propre fiche. Les images sont téléchargées par l'app à l'ajout d'un jeu.
 
 ---
 
@@ -209,7 +224,10 @@ Unified/
 │   ├── gameScanner.ts        # Détection semi-automatique (scan des emplacements)
 │   ├── settings.ts           # Lecture / écriture des paramètres
 │   ├── windowState.ts        # Mémorisation de la géométrie de la fenêtre
-│   └── preload.ts            # Contrat d'API exposé au renderer (window.ipcRenderer)
+│   ├── preload.ts            # Contrat d'API exposé au renderer (window.ipcRenderer)
+│   └── gameDb/               # Schéma de la base de jeux et clé de correspondance des titres
+│
+├── scripts/                  # Scripts de dev : sync IGDB (sync-db.ts), garde-fou du build (check-db.ts)
 │
 ├── src/                      # Processus de rendu (frontend Vue)
 │   ├── main.ts               # Bootstrap Vue + Vuetify + Vue Router
@@ -342,6 +360,10 @@ _Version en cours de développement._
 ## 📄 Licence
 
 Aucune licence n'est encore définie pour ce projet. Tant qu'un fichier `LICENSE` n'est pas ajouté, tous droits réservés par défaut.
+
+### Données de jeux
+
+Les métadonnées et les covers des jeux proviennent d'[**IGDB.com**](https://www.igdb.com), utilisées via son API conformément à ses [conditions d'utilisation](https://api-docs.igdb.com/#terms-of-use).
 
 <div align="center">
 <br />

@@ -12,6 +12,8 @@ dist
 dist-electron
 dist-ssr
 release
+# Base de jeux générée par npm run syncDB
+data
 *.local
 
 # Editor directories and files
