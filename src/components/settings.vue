@@ -276,8 +276,8 @@
           <li>la taille et la position de la fenêtre</li>
           <li>les images de jeux téléchargées</li>
         </ul>
-        Les jeux eux-mêmes ne sont pas désinstallés. Unified redémarrera
-        aussitôt. Cette action est irréversible.
+        Les jeux eux-mêmes ne sont pas désinstallés. Unified repartira aussitôt
+        de zéro. Cette action est irréversible.
       </v-card-text>
       <v-card-actions>
         <v-spacer></v-spacer>

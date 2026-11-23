@@ -73,7 +73,7 @@ export default {
     const clearDialog = ref(false);
     const clearing = ref(false);
 
-    /** En cas de succès l'application redémarre : seul l'échec revient ici. */
+    /** En cas de succès la page est rechargée par le main : seul l'échec revient ici. */
     const onClearUserData = async () => {
       clearing.value = true;
       try {

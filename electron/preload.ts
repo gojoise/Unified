@@ -36,6 +36,14 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   setGameFavorite: (path: string, favorite: boolean) => ipcRenderer.invoke('set-game-favorite', path, favorite),
   /** Applique le paramètre « Comportement au lancement d'un jeu » (rien / réduire / tray / quitter). */
   applyGameStartBehavior: () => ipcRenderer.invoke('apply-game-start-behavior'),
+  /** Relance le téléchargement des covers en attente (retour du réseau). */
+  retryPendingCovers: () => ipcRenderer.invoke('retry-pending-covers'),
+  /** S'abonne aux changements de la bibliothèque faits par le main (cover arrivée) ; retourne le désabonnement. */
+  onLibraryChanged: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('library-changed', listener)
+    return () => ipcRenderer.off('library-changed', listener)
+  },
 
   // --- Scan API ---
   /** Lance un scan des emplacements donnés (ou de tous ceux configurés) et retourne les candidats. */
@@ -70,6 +78,6 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   addSearchLocation: () => ipcRenderer.invoke('add-search-location'),
   /** Retourne la valeur d'un paramètre par son code. */
   getSettingValue: (code: string) => ipcRenderer.invoke('get-setting-value', code),
-  /** Efface bibliothèque, paramètres et caches, puis redémarre l'application. */
+  /** Efface bibliothèque, paramètres et caches, puis recharge la fenêtre dans l'état d'une première installation. */
   clearUserData: () => ipcRenderer.invoke('clear-user-data'),
 })

@@ -20,6 +20,24 @@ export async function deleteGame(path: string): Promise<void> {
   return window.ipcRenderer.deleteGame(path);
 }
 
+/** Adresse de la cover en cache (protocole servi par electron/covers.ts), ou null si le jeu n'en a pas — ou pas encore. */
+export function coverSrc(game: { coverFile?: string }): string | null {
+  return game.coverFile ? `unified-cover://local/${game.coverFile}` : null;
+}
+
+/**
+ * Les covers se téléchargent en arrière-plan, après l'ajout : le main signale
+ * leur arrivée et la bibliothèque est rechargée. Le retour du réseau relance
+ * celles restées en attente. Appelée une fois, au démarrage du renderer.
+ */
+export function startCoverSync(): void {
+  const { load } = useLibrary();
+  window.ipcRenderer.onLibraryChanged(() => load());
+  window.addEventListener('online', () =>
+    window.ipcRenderer.retryPendingCovers()
+  );
+}
+
 // Singleton au niveau du module : la grille et le dialogue de détection
 // semi-automatique partagent la même liste, donc un ajout par scan rafraîchit
 // la bibliothèque sans que les deux composants aient à se connaître.

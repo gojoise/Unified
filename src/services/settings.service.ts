@@ -122,8 +122,8 @@ export async function forgetPaths(
 }
 
 /**
- * Efface toutes les données utilisateur. L'application redémarre aussitôt :
- * la promesse ne se résout donc qu'en cas d'échec, qu'elle rejette.
+ * Efface toutes les données utilisateur. Le main recharge aussitôt la page,
+ * qui repart de zéro : seul un échec, rejeté par la promesse, revient ici.
  */
 export async function clearUserData(): Promise<void> {
   return window.ipcRenderer.clearUserData();

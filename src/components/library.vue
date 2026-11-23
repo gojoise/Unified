@@ -39,8 +39,33 @@
               ></v-tooltip>
             </v-btn>
 
-            <!-- Icône du jeu -->
-            <div class="game-icon-wrapper">
+            <!-- Visuel : la cover remplit la carte ; sans cover (jeu non
+                 reconnu, ou téléchargement en attente), l'icône du .exe
+                 centrée sur un fond teinté. -->
+            <!-- Cover affichée en entier, jamais rognée : les covers IGDB ne
+                 sont pas toutes au format 2:3 de la carte. Calée en haut, la
+                 bande restante tombe sous le pied de carte ; elle est comblée
+                 par la même image, floutée. -->
+            <div v-if="coverSrc(game)" class="game-visual">
+              <v-img
+                :src="coverSrc(game)"
+                class="game-cover-backdrop"
+                cover
+                aria-hidden="true"
+              ></v-img>
+              <v-img
+                :src="coverSrc(game)"
+                :alt="game.title"
+                class="game-visual"
+                position="top center"
+                contain
+              ></v-img>
+            </div>
+            <div
+              v-else
+              class="game-visual game-fallback"
+              :style="fallbackStyle(game)"
+            >
               <v-img
                 :src="game.gameIcon || '/assets/default-cover.jpg'"
                 width="64"
@@ -49,43 +74,46 @@
               ></v-img>
             </div>
 
-            <!-- Titre du jeu -->
-            <v-card-title class="game-title">
-              {{ game.title }}
-            </v-card-title>
+            <!-- Titre et actions, sur un dégradé qui les garde lisibles
+                 quelle que soit la cover -->
+            <div class="game-footer">
+              <v-card-title class="game-title">
+                {{ game.title }}
+              </v-card-title>
 
-            <!-- Bouton Lancer -->
-            <v-card-actions class="d-flex justify-end">
-              <v-btn
-                :loading="loadingGames.get(game.path) || false"
-                @click="onLaunchGame(game.path)"
-                color="blue"
-              >
-                <v-icon size="24" left>mdi-play</v-icon> Lancer
-              </v-btn>
-              <!--Autres actions-->
-              <v-menu location="end">
-                <template v-slot:activator="{ props }">
-                  <v-btn
-                    icon="mdi-dots-vertical"
-                    variant="text"
-                    v-bind="props"
-                  ></v-btn>
-                </template>
+              <!-- Bouton Lancer -->
+              <v-card-actions class="d-flex justify-end">
+                <v-btn
+                  :loading="loadingGames.get(game.path) || false"
+                  @click="onLaunchGame(game.path)"
+                  color="blue"
+                >
+                  <v-icon size="24" left>mdi-play</v-icon> Lancer
+                </v-btn>
+                <!--Autres actions-->
+                <v-menu location="end">
+                  <template v-slot:activator="{ props }">
+                    <v-btn
+                      icon="mdi-dots-vertical"
+                      variant="text"
+                      v-bind="props"
+                    ></v-btn>
+                  </template>
 
-                <v-list class="menu-list" density="compact">
-                  <v-list-item
-                    v-for="(option, o) in options"
-                    :key="o"
-                    :value="o"
-                    :title="option.title"
-                    :prepend-icon="option.icon"
-                    :base-color="option.color"
-                    @click="option.action(game.path)"
-                  ></v-list-item>
-                </v-list>
-              </v-menu>
-            </v-card-actions>
+                  <v-list class="menu-list" density="compact">
+                    <v-list-item
+                      v-for="(option, o) in options"
+                      :key="o"
+                      :value="o"
+                      :title="option.title"
+                      :prepend-icon="option.icon"
+                      :base-color="option.color"
+                      @click="option.action(game.path)"
+                    ></v-list-item>
+                  </v-list>
+                </v-menu>
+              </v-card-actions>
+            </div>
           </v-card>
         </v-col>
         <!--Vignette de recherche semi-automatique-->

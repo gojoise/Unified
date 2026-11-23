@@ -40,6 +40,8 @@ export interface GameMatch {
   /** Titre à afficher : nom IGDB, suffixe d'installation remis s'il y en avait un. */
   title: string
   coverImageId: string | null
+  /** Appid Steam de la fiche, pour la cover d'un jeu installé hors de Steam. */
+  steamAppId: string | null
   source: MatchSource
 }
 
@@ -65,6 +67,7 @@ let statements: {
   byStore: StatementSync
   byId: StatementSync
   byKey: StatementSync
+  steamAppId: StatementSync
   search: StatementSync
 } | null = null
 let bundleTypeId: number | null = null
@@ -113,6 +116,13 @@ export function openGameDatabase(filePath: string): void {
       WHERE n.match_key = ?
       ORDER BY n.is_primary DESC, ${RANKING}
       LIMIT 1`),
+    // Une fiche peut porter plusieurs appids (démo, réédition) : le plus
+    // ancien est en général le jeu lui-même.
+    steamAppId: db.prepare(`
+      SELECT uid FROM store_ids
+      WHERE game_id = ? AND store = 'steam'
+      ORDER BY CAST(uid AS INTEGER)
+      LIMIT 1`),
     search: db.prepare(`
       SELECT g.id, g.name, g.cover_image_id, g.game_type, n.match_key
       FROM game_names_fts f
@@ -141,7 +151,10 @@ export function recognizeGame(hints: RecognitionHints): GameMatch | null {
   const override = overridesByKey.get(toMatchKey(hints.title))
   if (override) {
     const row = statements.byId.get(override.igdbId) as unknown as GameRow | undefined
-    if (row) return toMatch(row, 'override', override.keepTitle ? hints.title : undefined)
+    if (row) {
+      const title = override.title === 'detected' ? hints.title : override.title
+      return toMatch(row, 'override', title)
+    }
   }
 
   const exact = statements.byKey.get(toMatchKey(hints.title)) as unknown as GameRow | undefined
@@ -186,5 +199,6 @@ function isSameGame(row: GameRow, detectedKey: string): boolean {
 }
 
 function toMatch(row: GameRow, source: MatchSource, title = row.name): GameMatch {
-  return { igdbId: row.id, title, coverImageId: row.cover_image_id, source }
+  const steam = statements?.steamAppId.get(row.id) as { uid: string } | undefined
+  return { igdbId: row.id, title, coverImageId: row.cover_image_id, steamAppId: steam?.uid ?? null, source }
 }

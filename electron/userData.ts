@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { app } from 'electron'
+import { app, type BrowserWindow } from 'electron'
+import { resetWindowGeometry } from './windowState'
 
 /**
  * Ce qu'Unified écrit dans userData. Les dossiers de Chromium qui y cohabitent
@@ -16,21 +17,24 @@ const USER_DATA_ENTRIES = [
 ]
 
 /**
- * Efface les données utilisateur puis redémarre l'application. Le redémarrage
- * évite de remettre à zéro un à un les états en mémoire (bibliothèque,
- * paramètres, géométrie de la fenêtre) : tout repart des valeurs par défaut.
+ * Efface les données utilisateur et remet l'application dans l'état d'une
+ * première installation, sans la redémarrer : en `npm run dev`, le plugin Vite
+ * arrête le serveur de développement avec Electron, et une app relancée
+ * s'ouvrirait sur une page vide. Le main process relit ses fichiers à chaque
+ * appel, il n'a donc rien en mémoire à réinitialiser ; seuls la fenêtre et la
+ * page sont remises à zéro.
  *
- * Une suppression qui échoue (fichier verrouillé) interrompt l'opération avant
- * le redémarrage, et l'erreur remonte jusqu'à l'interface.
+ * Une suppression qui échoue (fichier verrouillé) interrompt l'opération, et
+ * l'erreur remonte jusqu'à l'interface.
  */
-export function clearUserDataAndRelaunch(): void {
+export function clearUserData(win: BrowserWindow | null): void {
   const userDataPath = app.getPath('userData')
   for (const entry of USER_DATA_ENTRIES) {
     fs.rmSync(path.join(userDataPath, entry), { recursive: true, force: true })
   }
 
-  app.relaunch()
-  // exit plutôt que quit : il ne déclenche pas l'événement close de la fenêtre,
-  // sur lequel windowState.ts réécrirait aussitôt window-state.json.
-  app.exit(0)
+  if (!win) return
+  resetWindowGeometry(win)
+  // Le renderer repart de zéro : bibliothèque vide, paramètres par défaut.
+  win.webContents.reload()
 }

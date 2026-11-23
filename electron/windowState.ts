@@ -74,6 +74,21 @@ export function loadWindowState(): WindowState {
 }
 
 /**
+ * Ramène la fenêtre à la géométrie d'un premier lancement : 1280x720, centrée
+ * sur l'écran principal, non maximisée. Le suivi réécrit aussitôt
+ * window-state.json avec ces valeurs, ce qui revient au même qu'un fichier absent.
+ */
+export function resetWindowGeometry(win: BrowserWindow): void {
+  if (win.isMaximized()) win.unmaximize();
+  const { workArea } = screen.getPrimaryDisplay();
+  win.setBounds({
+    ...DEFAULT_WINDOW_SIZE,
+    x: Math.round(workArea.x + (workArea.width - DEFAULT_WINDOW_SIZE.width) / 2),
+    y: Math.round(workArea.y + (workArea.height - DEFAULT_WINDOW_SIZE.height) / 2),
+  });
+}
+
+/**
  * Sauvegarde la géométrie de la fenêtre : pendant les redimensionnements/déplacements
  * (écriture différée) et systématiquement à la fermeture.
  */

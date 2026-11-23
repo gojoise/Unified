@@ -1,5 +1,5 @@
 import { ref, onMounted } from 'vue';
-import { useLibrary } from '../services/library.service';
+import { useLibrary, coverSrc } from '../services/library.service';
 import { useFavorites } from '../services/favorites.service';
 import { useScan } from '../services/scan.service';
 import { revealInExplorer } from '../services/shell.service';
@@ -78,9 +78,26 @@ export default {
       },
     ]);
 
+    /**
+     * Fond d'une vignette sans cover : teinte dérivée du titre, stable d'une
+     * session à l'autre et différente d'un jeu à son voisin.
+     */
+    const fallbackStyle = (game: { title: string }) => {
+      let hash = 0;
+      for (const char of game.title) {
+        hash = (hash * 31 + char.charCodeAt(0)) | 0;
+      }
+      const hue = Math.abs(hash) % 360;
+      return {
+        background: `linear-gradient(160deg, hsl(${hue}, 45%, 42%), hsl(${hue}, 45%, 22%))`,
+      };
+    };
+
     return {
       library: sortedLibrary,
       loadingGames: loading,
+      coverSrc,
+      fallbackStyle,
       options,
       deleteDialog,
       isFavorite,

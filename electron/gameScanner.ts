@@ -1,7 +1,9 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
+import { recognizeGame } from './gameDb/gameDatabase'
 import {
   canonicalizeDirName,
+  detectStoreRef,
   extractExeIcon,
   extractGameTitle,
   findXboxManifestDir,
@@ -27,7 +29,7 @@ export type ScanSource = 'steam' | 'gog' | 'xbox' | 'folder'
 export type ScanConfidence = 'high' | 'medium' | 'low'
 
 export interface ScanCandidate {
-  /** Titre détecté, éditable par l'utilisateur avant l'ajout. */
+  /** Titre reconnu dans la base IGDB, éditable par l'utilisateur avant l'ajout. */
   title: string
   /** Exécutable retenu par le score. */
   exePath: string
@@ -400,13 +402,19 @@ async function buildCandidate(gameDir: GameDir): Promise<ScanCandidate | null> {
 
   const manifestIcon = await readLogoFile(gameDir.iconFile)
 
-  const title =
+  const detectedTitle =
     gameDir.knownName?.trim() ||
     extractGameTitle(picked.exePath) ||
     normalizeTitle(path.basename(gameDir.dir))
 
+  // Un dossier absent de la base IGDB n'est pas proposé : le parcours ramasse
+  // aussi des outils, des lanceurs et des utilitaires qui ont un .exe. Un vrai
+  // jeu manquant reste ajoutable à la main.
+  const match = recognizeGame({ title: detectedTitle, storeRef: detectStoreRef(picked.exePath) })
+  if (!match) return null
+
   return {
-    title,
+    title: match.title,
     exePath: picked.exePath,
     installDir: gameDir.dir,
     gameIcon: manifestIcon ?? (await extractExeIcon(picked.exePath)),

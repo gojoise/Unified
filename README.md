@@ -39,7 +39,7 @@
   </tr>
   <tr>
     <td align="right"><b>Dernière mise à jour</b></td>
-    <td>Septembre 2026</td>
+    <td>Novembre 2026</td>
   </tr>
 </table>
 
@@ -69,11 +69,12 @@
 | --- | --- |
 | Visualisation | Grille de toutes vos entrées de bibliothèque |
 | Ajout / suppression | Sélection d'un `.exe`, avec dialogue de confirmation optionnel à la suppression |
-| Reconnaissance du nom | Déduction automatique du titre depuis l'exécutable |
+| Reconnaissance du jeu | Titre officiel retrouvé dans la base IGDB livrée avec l'app : par identifiant Steam / GOG / Xbox, sinon par le titre détecté (suffixes d'édition, de région ou de langue conservés à l'affichage). Les lanceurs (Minecraft Launcher, Prism Launcher…) et les mods installés à part sont rattachés au jeu qu'ils lancent |
 | Lancement | Démarrage du jeu directement depuis la grille |
 | Favoris | Étoile sur la vignette, jeux épinglés en tête de grille |
 | Tri alphabétique | Bibliothèque ordonnée par nom, favoris d'abord |
-| Icône automatique | Icône extraite du `.exe` au moment de l'ajout |
+| Covers | Jaquette téléchargée à l'ajout et gardée en cache. Celle de Steam est préférée, même pour un jeu installé ailleurs, pour qu'un même jeu ait toujours la même image ; sinon celle d'IGDB. Affichée en entier, sans rognage. Hors ligne, elle reste en attente et arrive au retour du réseau |
+| Icône automatique | Icône extraite du `.exe`, affichée sur un fond teinté quand le jeu n'a pas de cover |
 | Dernier lancement | Date du dernier démarrage enregistrée par jeu |
 | Voir le dossier | Ouverture de l'explorateur sur l'exécutable, depuis le menu ⋮ de la vignette |
 
@@ -82,7 +83,7 @@
 | Fonctionnalité | Description |
 | --- | --- |
 | Ajout manuel | Sélection directe d'un `.exe` |
-| Détection semi-auto | Recherche dans les emplacements configurés, avec validation avant ajout |
+| Détection semi-auto | Recherche dans les emplacements configurés, avec validation avant ajout. Seuls les jeux reconnus dans la base IGDB sont proposés ; les autres restent ajoutables à la main |
 | Sources reconnues | Manifestes **Steam** (`appmanifest_*.acf`), **GOG** (`goggame-*.info`) et **Xbox / Microsoft Store** (`MicrosoftGame.Config`), sinon heuristique de dossier |
 | Jeux Xbox | Nom d'affichage, logo et exécutable lus dans le manifeste ; les packs de DLC sont écartés |
 | Choix de l'exécutable | Le binaire principal est élu par score ; les autres restent proposés en alternative |
@@ -133,7 +134,7 @@ Menu dédié accessible depuis la bibliothèque, réparti en trois onglets. Chaq
 | --- | --- |
 | **Général** | Notifications, confirmation avant suppression, emplacements de recherche (+ « Scanner maintenant »), scan au démarrage, réinitialisation des mémoires de recherche |
 | **Apparence** | Thème sombre |
-| **Système** | Mises à jour automatiques, lancement au démarrage de Windows, minimisation dans le tray, comportement au lancement d'un jeu, effacement des données utilisateur (avec confirmation, puis redémarrage) |
+| **Système** | Mises à jour automatiques, lancement au démarrage de Windows, minimisation dans le tray, comportement au lancement d'un jeu, effacement des données utilisateur (avec confirmation ; la fenêtre se recharge aussitôt, sans redémarrage, sur une bibliothèque vide et les paramètres par défaut) |
 
 > ⚠️ Le thème sombre, les mises à jour automatiques et le lancement au démarrage de Windows sont présents dans l'interface et persistés, mais pas encore appliqués — voir la [roadmap](#-roadmap).
 
@@ -224,8 +225,10 @@ Unified/
 │   ├── gameScanner.ts        # Détection semi-automatique (scan des emplacements)
 │   ├── settings.ts           # Lecture / écriture des paramètres
 │   ├── windowState.ts        # Mémorisation de la géométrie de la fenêtre
+│   ├── covers.ts             # Cache des covers, téléchargement et protocole unified-cover://
+│   ├── userData.ts           # Effacement des données utilisateur
 │   ├── preload.ts            # Contrat d'API exposé au renderer (window.ipcRenderer)
-│   └── gameDb/               # Schéma de la base de jeux et clé de correspondance des titres
+│   └── gameDb/               # Base de jeux : schéma, cascade de reconnaissance, rattachements manuels
 │
 ├── scripts/                  # Scripts de dev : sync IGDB (sync-db.ts), garde-fou du build (check-db.ts)
 │
@@ -258,7 +261,7 @@ Processus principal
 Fichier JSON sur disque
 ```
 
-Le retour suit le chemin inverse : le processus principal émet sur l'IPC, le composable met à jour son état réactif, et l'interface se rafraîchit.
+Le retour suit le chemin inverse : le processus principal émet sur l'IPC, le composable met à jour son état réactif, et l'interface se rafraîchit. C'est ainsi que la progression du scan et les covers téléchargées en arrière-plan arrivent dans la grille.
 
 ### Contraintes techniques
 
@@ -275,7 +278,8 @@ Les données sont conservées en clair dans le dossier utilisateur d'Electron :
 
 | Fichier | Contenu |
 | --- | --- |
-| `user-library.json` | Liste des jeux, chemins, icônes, dates de lancement, favoris |
+| `user-library.json` | Liste des jeux, chemins, icônes, dates de lancement, favoris, référence de la cover |
+| `covers/` | Covers téléchargées (une image JPEG par jeu) |
 | `settings.json` | Préférences, emplacements de recherche, jeux écartés et dossiers exclus |
 | `window-state.json` | Taille, position et état maximisé de la fenêtre |
 
@@ -285,7 +289,7 @@ Ces fichiers se trouvent dans :
 %APPDATA%\Unified\
 ```
 
-> 💡 Ces fichiers survivent à une désinstallation (`deleteAppDataOnUninstall: false`) — pratique pour réinstaller sans perdre sa bibliothèque.
+> 💡 Ces fichiers survivent à une désinstallation (`deleteAppDataOnUninstall: false`) — pratique pour réinstaller sans perdre sa bibliothèque. Pour repartir de zéro, **Paramètres → Système → Effacer les données utilisateur** les supprime tous, remet la fenêtre à sa taille d'origine et la recharge, sans redémarrer l'application.
 
 ---
 
@@ -306,7 +310,7 @@ Ces fichiers se trouvent dans :
 - [x] Métadonnées de base (icône, date de dernier lancement)
 - [ ] Nombre de lancements
 - [ ] Suivi du temps de jeu (compteur par session)
-- [ ] Améliorer l'affichage des jeux (vraie cover art)
+- [x] Améliorer l'affichage des jeux (vraie cover art)
 
 ### 🔍 Détection des jeux
 
@@ -347,9 +351,11 @@ _Version en cours de développement._
 - Action « Voir le dossier » depuis le menu de la vignette
 - Détection semi-automatique : scan des emplacements configurés, validation avant ajout, mémoire des refus
 - Détection du titre par manifeste Steam / GOG / Xbox, avec repli sur l'arborescence
+- Reconnaissance des jeux dans une base IGDB livrée avec l'app (identifiant de store, titre, rattachements manuels)
+- Covers des jeux : téléchargement à l'ajout, cache local, attente hors ligne
 - Extraction automatique de l'icône depuis le `.exe`
 - Enregistrement de la date de dernier lancement
-- Menu de paramètres par onglets
+- Menu de paramètres par onglets, avec effacement des données utilisateur
 - Réduction dans la barre système et comportement configurable au lancement d'un jeu
 - Mémorisation de la taille, de la position et de l'état maximisé de la fenêtre
 - Raccourcis clavier limités à la fenêtre de l'application

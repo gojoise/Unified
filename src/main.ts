@@ -8,6 +8,7 @@ import '@mdi/font/css/materialdesignicons.css'; // Ensure you are using css-load
 import './assets/app.css';
 
 import { initSettings } from './services/settings.service';
+import { startCoverSync } from './services/library.service';
 
 // Components
 import Library from './components/library.vue';
@@ -49,4 +50,5 @@ app.use(router);
 
 initSettings().then(() => {
   app.mount('#app');
+  startCoverSync();
 });

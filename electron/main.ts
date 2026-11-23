@@ -1,11 +1,12 @@
 import { app, BrowserWindow, Tray, Menu,shell,ipcMain } from 'electron'
 import { fileURLToPath } from 'node:url'
-import { addGame,addGames,deleteGame,extractExeIcon,launchGame,loadLibrary,revealInExplorer,setGameFavorite } from './libraryManager'
+import { addGame,addGames,deleteGame,downloadPendingCovers,extractExeIcon,launchGame,loadLibrary,revealInExplorer,setGameFavorite } from './libraryManager'
+import { handleCoverProtocol, registerCoverScheme } from './covers'
 import { loadSettings, saveSettingValue, addSearchLocation, getSettingValue } from './settings'
 import { scanLocations, abortScan } from './gameScanner'
 import { loadWindowState, trackWindowState, MIN_WINDOW_SIZE } from './windowState'
 import { openGameDatabase } from './gameDb/gameDatabase'
-import { clearUserDataAndRelaunch } from './userData'
+import { clearUserData } from './userData'
 import path from 'node:path'
 
 
@@ -75,6 +76,20 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', showWindow)
 }
 
+registerCoverScheme()
+
+/**
+ * Télécharge les covers en attente en arrière-plan, et prévient le renderer
+ * qu'il doit recharger la bibliothèque si l'une d'elles est arrivée.
+ */
+function refreshCovers() {
+  downloadPendingCovers()
+    .then((changed) => {
+      if (changed) win?.webContents.send('library-changed')
+    })
+    .catch((error) => console.error('refreshCovers error:', error))
+}
+
 function createWindow() {
   // Géométrie de la session précédente, ou 1280x720 (16/9) au premier lancement.
   const windowState = loadWindowState()
@@ -100,6 +115,8 @@ function createWindow() {
   win.once('ready-to-show', () => {
     win?.show()
     scheduleAutoScan()
+    // Covers restées en attente à la session précédente (réseau absent).
+    refreshCovers()
   })
   trackWindowState(win)
   registerWindowShortcuts(win)
@@ -214,7 +231,10 @@ openGameDatabase(
     : path.join(process.env.APP_ROOT, 'data', 'games.db')
 )
 
-app.whenReady().then(createWindow)
+app.whenReady().then(() => {
+  handleCoverProtocol()
+  createWindow()
+})
 
 /** Délai avant le scan de démarrage : la bibliothèque doit s'afficher en premier. */
 const AUTO_SCAN_DELAY = 2000
@@ -242,8 +262,9 @@ function scheduleAutoScan() {
 }
 
 // --- Handlers IPC : Library ---
-ipcMain.handle('add-game', () => {
-  return addGame();
+ipcMain.handle('add-game', async () => {
+  await addGame();
+  refreshCovers();
 });
 ipcMain.handle('load-library', () => {
   return loadLibrary();
@@ -269,8 +290,14 @@ ipcMain.handle('scan-locations', (event, locations?: string[]) => {
 ipcMain.handle('abort-scan', () => {
   abortScan();
 });
-ipcMain.handle('add-games', (_event, selections: { path: string; title?: string; gameIcon?: string }[]) => {
-  return addGames(selections);
+ipcMain.handle('add-games', async (_event, selections: { path: string; title?: string; gameIcon?: string }[]) => {
+  const added = await addGames(selections);
+  refreshCovers();
+  return added;
+});
+/** Le renderer signale le retour du réseau : les covers en attente sont retentées. */
+ipcMain.handle('retry-pending-covers', () => {
+  refreshCovers();
 });
 ipcMain.handle('extract-exe-icon', (_event, exePath: string) => {
   return extractExeIcon(exePath);
@@ -292,5 +319,5 @@ ipcMain.handle('get-setting-value', (_event, code: string) => {
   return getSettingValue(code);
 });
 ipcMain.handle('clear-user-data', () => {
-  clearUserDataAndRelaunch();
+  clearUserData(win);
 });

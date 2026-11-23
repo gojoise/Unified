@@ -3,6 +3,7 @@ import { dialog, app } from "electron";
 import { shell } from "electron";
 import path from "path";
 import { recognizeGame, type StoreRef } from "./gameDb/gameDatabase";
+import { coverUrlsFor, deleteCover, downloadCover } from "./covers";
 
 /** Entrée persistée dans user-library.json. */
 export interface GameEntry {
@@ -14,6 +15,10 @@ export interface GameEntry {
     favorite: boolean;
     /** Fiche IGDB reconnue à l'ajout — absente si le jeu n'est pas dans la base. */
     igdbId?: number;
+    /** Cover en attente de téléchargement : ses sources, de la meilleure à la moins bonne. */
+    coverUrls?: string[];
+    /** Cover téléchargée, nom du fichier dans {userData}/covers. */
+    coverFile?: string;
 }
 
 const userDataPath = app.getPath('userData');
@@ -50,7 +55,8 @@ export function extractExeIcon(exePath: string): Promise<string> {
  * Construit une entrée de bibliothèque à partir d'un chemin d'exécutable.
  * Commun à l'ajout manuel et au scan semi-automatique : extraction de l'icône
  * depuis le .exe, détection du titre puis reconnaissance dans la base IGDB,
- * dont le titre l'emporte sur celui détecté.
+ * dont le titre l'emporte sur celui détecté. La cover n'est que planifiée :
+ * l'ajout n'attend pas le réseau (voir downloadPendingCovers).
  */
 export async function createGameEntry(
     exePath: string,
@@ -59,16 +65,30 @@ export async function createGameEntry(
 ): Promise<GameEntry> {
     // Les jeux Xbox n'embarquent pas leur icône dans le .exe : le scan la fournit.
     const gameIcon = forcedIcon || (await extractExeIcon(exePath));
-    const detectedTitle = forcedTitle?.trim() || extractGameTitle(exePath);
-    const match = recognizeGame({ title: detectedTitle, storeRef: detectStoreRef(exePath) });
+    const detectedTitle = extractGameTitle(exePath);
+    const storeRef = detectStoreRef(exePath);
+    const detected = recognizeGame({ title: detectedTitle, storeRef });
+    // Un titre corrigé dans le dialogue de scan redevient la clé de recherche.
+    // Inchangé, c'est celui que le scan a déjà reconnu : le chercher de nouveau
+    // perdrait un titre imposé par une surcharge (« Minecraft », affiché pour
+    // Minecraft Launcher, retrouverait une autre fiche que Java Edition).
+    const editedTitle = forcedTitle?.trim();
+    const match =
+        editedTitle && editedTitle !== detected?.title
+            ? recognizeGame({ title: editedTitle, storeRef })
+            : detected;
+    // L'appid du manifeste prime : un jeu Steam absent de la base a quand même sa cover.
+    const steamAppId = storeRef?.store === "steam" ? storeRef.uid : match?.steamAppId;
+    const coverUrls = coverUrlsFor(steamAppId, match?.coverImageId);
 
     return {
-        title: match?.title ?? detectedTitle,
+        title: match?.title ?? (editedTitle || detectedTitle),
         path: exePath,
         gameIcon,
         lastLaunched: null as string | null,
         favorite: false,
         ...(match && { igdbId: match.igdbId }),
+        ...(coverUrls.length > 0 && { coverUrls }),
     };
 }
 
@@ -101,17 +121,20 @@ export function addGame(): Promise<void> {
 export async function addGames(
     selections: { path: string; title?: string; gameIcon?: string }[],
 ): Promise<number> {
-    const lib = loadLibrary();
-    const before = lib.length;
-
+    const entries: GameEntry[] = [];
     for (const selection of selections) {
         try {
-            addGameIfUnique(lib, await createGameEntry(selection.path, selection.title, selection.gameIcon));
+            entries.push(await createGameEntry(selection.path, selection.title, selection.gameIcon));
         } catch (error) {
             console.error('addGames : entrée ignorée', selection.path, error);
         }
     }
 
+    // Chargée après les extractions d'icônes, pas avant : une cover téléchargée
+    // pendant ce temps serait écrasée par une copie périmée de la bibliothèque.
+    const lib = loadLibrary();
+    const before = lib.length;
+    entries.forEach((entry) => addGameIfUnique(lib, entry));
     saveLibrary(lib);
     return lib.length - before;
 }
@@ -123,18 +146,68 @@ function addGameIfUnique(library: GameEntry[], game: GameEntry) {
 }
 
 /**
- * Supprime le jeu correspondant au chemin donné de la bibliothèque.
+ * Supprime le jeu correspondant au chemin donné de la bibliothèque, et sa cover du cache.
  */
 export function deleteGame(gamePath: string): Promise<void> {
     return new Promise<void>((resolve, reject) => {
         try {
             const lib = loadLibrary();
-            saveLibrary(lib.filter((game) => game.path !== gamePath));
+            const game = lib.find((element) => element.path === gamePath);
+            saveLibrary(lib.filter((element) => element.path !== gamePath));
+            if (game?.coverFile) deleteCover(game.coverFile);
             resolve();
         } catch (error) {
             reject(error);
         }
     });
+}
+
+// Passage de téléchargement en cours, partagé par les appels concurrents.
+let coverPass: Promise<boolean> | null = null;
+
+/**
+ * Télécharge les covers en attente, une à une. Appelée après chaque ajout, au
+ * démarrage et au retour du réseau. Un appel pendant un passage en cours le
+ * rejoint au lieu d'en lancer un second : le passage relit la bibliothèque
+ * entre deux jeux, et prend donc aussi en charge ceux ajoutés entre-temps.
+ *
+ * Résout à vrai si au moins une entrée a changé — le renderer doit alors recharger.
+ */
+export function downloadPendingCovers(): Promise<boolean> {
+    coverPass ??= runCoverPass().finally(() => {
+        coverPass = null;
+    });
+    return coverPass;
+}
+
+async function runCoverPass(): Promise<boolean> {
+    // Un jeu dont le téléchargement échoue reste en attente, mais n'est tenté
+    // qu'une fois par passage : sans réseau, la boucle s'arrête d'elle-même.
+    const attempted = new Set<string>();
+    let changed = false;
+
+    while (true) {
+        const game = loadLibrary().find((entry) => entry.coverUrls && !attempted.has(entry.path));
+        if (!game?.coverUrls) return changed;
+        attempted.add(game.path);
+
+        const result = await downloadCover(game.coverUrls, game.path);
+        if (result === 'retry') continue;
+
+        // Relu après le téléchargement : la bibliothèque a pu changer pendant l'attente.
+        const lib = loadLibrary();
+        const entry = lib.find((element) => element.path === game.path);
+        if (!entry) {
+            // Jeu supprimé pendant le téléchargement : la cover serait orpheline.
+            if (result !== 'missing') deleteCover(result.file);
+            continue;
+        }
+
+        delete entry.coverUrls;
+        if (result !== 'missing') entry.coverFile = result.file;
+        saveLibrary(lib);
+        changed = true;
+    }
 }
 
 /**

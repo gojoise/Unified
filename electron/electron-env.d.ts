@@ -33,6 +33,8 @@ interface IpcRendererWithCustomMethods extends import('electron').IpcRenderer {
   launchGame: (path: string) => Promise<void>;
   setGameFavorite: (path: string, favorite: boolean) => Promise<void>;
   applyGameStartBehavior: () => Promise<void>;
+  retryPendingCovers: () => Promise<void>;
+  onLibraryChanged: (callback: () => void) => () => void;
   addGames: (selections: { path: string; title?: string; gameIcon?: string }[]) => Promise<number>;
   scanLocations: (locations?: string[]) => Promise<import('./gameScanner').ScanCandidate[]>;
   abortScan: () => Promise<void>;
