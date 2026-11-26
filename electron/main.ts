@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Tray, Menu,shell,ipcMain } from 'electron'
+import { app, BrowserWindow, Tray, Menu,shell,ipcMain,nativeTheme } from 'electron'
 import { fileURLToPath } from 'node:url'
 import { addGame,addGames,deleteGame,downloadPendingCovers,extractExeIcon,launchGame,loadLibrary,revealInExplorer,setGameFavorite } from './libraryManager'
 import { handleCoverProtocol, registerCoverScheme } from './covers'
@@ -90,7 +90,25 @@ function refreshCovers() {
     .catch((error) => console.error('refreshCovers error:', error))
 }
 
+// Fonds de page des deux thèmes (src/theme.ts) : la fenêtre les reprend pour
+// qu'aucun flash d'une autre couleur ne précède le premier rendu de Vue.
+const WINDOW_BACKGROUND = { dark: '#141b2d', light: '#f4f5f8' }
+
+/**
+ * Aligne la barre de titre native et les menus du système sur le thème choisi
+ * dans l'appli plutôt que sur celui de Windows. Un réglage absent vaut le
+ * défaut du renderer : sombre.
+ */
+function applyNativeTheme(): 'dark' | 'light' {
+  const theme = getSettingValue('enableDarkTheme') === false ? 'light' : 'dark'
+  nativeTheme.themeSource = theme
+  win?.setBackgroundColor(WINDOW_BACKGROUND[theme])
+  return theme
+}
+
 function createWindow() {
+  const theme = applyNativeTheme()
+
   // Géométrie de la session précédente, ou 1280x720 (16/9) au premier lancement.
   const windowState = loadWindowState()
 
@@ -104,6 +122,7 @@ function createWindow() {
     // La fenêtre n'est affichée qu'une fois le rendu prêt : évite le flash blanc
     // et le saut visuel quand on restaure l'état maximisé.
     show: false,
+    backgroundColor: WINDOW_BACKGROUND[theme],
     webPreferences: {
       preload: path.join(__dirname, 'preload.mjs'),
        nodeIntegration: false,
@@ -263,8 +282,9 @@ function scheduleAutoScan() {
 
 // --- Handlers IPC : Library ---
 ipcMain.handle('add-game', async () => {
-  await addGame();
-  refreshCovers();
+  const result = await addGame();
+  if (result === 'added') refreshCovers();
+  return result;
 });
 ipcMain.handle('load-library', () => {
   return loadLibrary();
@@ -310,7 +330,8 @@ ipcMain.handle('load-settings', () => {
   return loadSettings();
 });
 ipcMain.handle('save-setting-value', (_event, code: string, value: any) => {
-  return saveSettingValue(code, value);
+  saveSettingValue(code, value);
+  if (code === 'enableDarkTheme') applyNativeTheme();
 });
 ipcMain.handle('add-search-location', async () => {
   return await addSearchLocation();

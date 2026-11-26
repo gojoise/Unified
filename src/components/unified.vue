@@ -31,9 +31,11 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, onMounted } from 'vue';
+  import { defineComponent, onMounted, watch } from 'vue';
+  import { useTheme } from 'vuetify';
   import { useNotification } from '../services/notification.service';
   import { initScan } from '../services/scan.service';
+  import { useSettingsStore } from '../services/settings.service';
   import ScanDialog from './scan-dialog.vue';
 
   export default defineComponent({
@@ -41,6 +43,18 @@
     components: { ScanDialog },
     setup() {
       const { snackbar, typeConfig, close, runAction } = useNotification();
+
+      // Les paramètres sont chargés avant le montage (main.ts) : l'appel
+      // immédiat pose le bon thème dès le premier rendu.
+      const theme = useTheme();
+      const settings = useSettingsStore();
+      watch(
+        () => settings.enableDarkTheme,
+        (dark) => {
+          theme.global.name.value = dark ? 'dark' : 'light';
+        },
+        { immediate: true }
+      );
 
       // Abonnement unique aux évènements de scan du main process (progression
       // et résultat du scan automatique au démarrage).

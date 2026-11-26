@@ -57,6 +57,17 @@ export async function saveSettingValue(
   return window.ipcRenderer.saveSettingValue(code, value);
 }
 
+/**
+ * Bascule rapide du thème, depuis la barre d'en-tête de la bibliothèque.
+ * Persiste elle-même la valeur : les watches de settings.component, qui
+ * enregistrent les autres changements, n'existent que sur l'écran Paramètres.
+ * Le thème Vuetify suit le store (unified.vue).
+ */
+export async function toggleDarkTheme(): Promise<void> {
+  store.enableDarkTheme = !store.enableDarkTheme;
+  await saveSettingValue('enableDarkTheme', store.enableDarkTheme);
+}
+
 /** Ouvre un dialogue de sélection de dossier ; retourne le chemin choisi ou null si annulé. */
 export async function addSearchLocation(): Promise<string | null> {
   return window.ipcRenderer.addSearchLocation();

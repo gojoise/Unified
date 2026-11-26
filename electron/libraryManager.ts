@@ -96,20 +96,27 @@ export async function createGameEntry(
  * Ouvre un dialogue de sélection de fichier exécutable, extrait l'icône du .exe
  * sous forme de data URL, et ajoute le jeu à la bibliothèque s'il n'y est pas déjà.
  */
-export function addGame(): Promise<void> {
+/**
+ * Issue d'un ajout manuel. Le renderer en a besoin pour ne pas annoncer un
+ * ajout qui n'a pas eu lieu : une annulation du dialogue n'est pas une erreur.
+ */
+export type AddGameResult = 'added' | 'duplicate' | 'canceled';
+
+export function addGame(): Promise<AddGameResult> {
     return dialog.showOpenDialog({
         title: 'Sélectionner le fichier exécutable du jeu',
         filters: [
             { name: 'Fichiers exécutables', extensions: ['exe', 'app', 'sh'] },
         ],
         properties: ['openFile'],
-    }).then((value) => {
-        if (value.canceled) return;
+    }).then((value): Promise<AddGameResult> | AddGameResult => {
+        if (value.canceled || value.filePaths.length === 0) return 'canceled';
 
         return createGameEntry(value.filePaths[0]).then((extractedGame) => {
             const lib = loadLibrary();
-            addGameIfUnique(lib, extractedGame);
+            if (!addGameIfUnique(lib, extractedGame)) return 'duplicate';
             saveLibrary(lib);
+            return 'added';
         });
     });
 }
@@ -139,10 +146,11 @@ export async function addGames(
     return lib.length - before;
 }
 
-function addGameIfUnique(library: GameEntry[], game: GameEntry) {
-    if (!library.some((element) => element.path === game.path)) {
-        library.push(game);
-    };
+/** Ajoute le jeu s'il n'est pas déjà en bibliothèque ; retourne vrai s'il a été ajouté. */
+function addGameIfUnique(library: GameEntry[], game: GameEntry): boolean {
+    if (library.some((element) => element.path === game.path)) return false;
+    library.push(game);
+    return true;
 }
 
 /**

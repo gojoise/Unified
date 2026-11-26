@@ -27,7 +27,8 @@ interface Window {
 }
 
 interface IpcRendererWithCustomMethods extends import('electron').IpcRenderer {
-  addGame: () => Promise<any>;
+  /** Ajout manuel : 'canceled' quand le dialogue est fermé sans choix. */
+  addGame: () => Promise<'added' | 'duplicate' | 'canceled'>;
   deleteGame: (path: string) => Promise<any>;
   loadLibrary: () => Promise<any[]>;
   launchGame: (path: string) => Promise<void>;

@@ -1,9 +1,13 @@
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useLibrary, coverSrc } from '../services/library.service';
 import { useFavorites } from '../services/favorites.service';
 import { useScan } from '../services/scan.service';
 import { revealInExplorer } from '../services/shell.service';
-import { addLocation, useSettingsStore } from '../services/settings.service';
+import {
+  addLocation,
+  toggleDarkTheme,
+  useSettingsStore,
+} from '../services/settings.service';
 
 /** Entrée du menu contextuel d'une carte de jeu. */
 interface GameOption {
@@ -16,7 +20,8 @@ interface GameOption {
 
 export default {
   setup() {
-    const { sortedLibrary, loading, load, add, launch, remove } = useLibrary();
+    const { sortedLibrary, loading, loaded, load, add, launch, remove } =
+      useLibrary();
     const { isFavorite, toggle: toggleFavorite } = useFavorites();
     const { runScan } = useScan();
     const settings = useSettingsStore();
@@ -93,10 +98,50 @@ export default {
       };
     };
 
+    /** Cover connue d'IGDB mais pas encore téléchargée (réseau absent, ajout récent). */
+    const isCoverPending = (game: {
+      coverUrls?: string[];
+      coverFile?: string;
+    }) => !game.coverFile && (game.coverUrls?.length ?? 0) > 0;
+
+    // Jeu dont le menu ⋮ est ouvert. Le menu est téléporté hors de la carte :
+    // sans ça, les actions se replieraient dès que la souris entre dans le
+    // menu, emportant l'ancre du menu avec elles.
+    const menuFor = ref<string | null>(null);
+
+    /** Actions de la carte dépliées en permanence plutôt qu'au seul survol. */
+    const areActionsPinned = (game: { path: string }): boolean =>
+      menuFor.value === game.path || loading.value.get(game.path) === true;
+
+    // Filtre de la barre d'en-tête : insensible à la casse et aux accents, pour
+    // que « pokemon » trouve « Pokémon ».
+    const search = ref('');
+    const normalize = (text: string) =>
+      text
+        .normalize('NFD')
+        .replace(/\p{Diacritic}/gu, '')
+        .toLowerCase();
+
+    const filteredLibrary = computed(() => {
+      const query = normalize(search.value.trim());
+      if (!query) return sortedLibrary.value;
+      return sortedLibrary.value.filter((game) =>
+        normalize(game.title).includes(query)
+      );
+    });
+
     return {
+      settings,
+      onToggleTheme: toggleDarkTheme,
       library: sortedLibrary,
+      filteredLibrary,
+      loaded,
+      search,
       loadingGames: loading,
       coverSrc,
+      isCoverPending,
+      areActionsPinned,
+      menuFor,
       fallbackStyle,
       options,
       deleteDialog,

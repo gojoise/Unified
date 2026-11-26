@@ -67,13 +67,16 @@
 
 | Fonctionnalité | Description |
 | --- | --- |
-| Visualisation | Grille de toutes vos entrées de bibliothèque |
-| Ajout / suppression | Sélection d'un `.exe`, avec dialogue de confirmation optionnel à la suppression |
+| Visualisation | Grille de covers qui s'adapte à la largeur de la fenêtre, sous une barre d'en-tête qui reste visible au défilement |
+| Recherche | Filtre par nom dans la barre d'en-tête, insensible à la casse et aux accents (« pokemon » trouve « Pokémon ») |
+| Ajout / suppression | Bouton « Ajouter » de la barre d'en-tête (recherche dans les dossiers ou sélection d'un `.exe`), avec dialogue de confirmation optionnel à la suppression |
+| Écran d'accueil | Bibliothèque vide : les deux moyens de la remplir mis en avant |
 | Reconnaissance du jeu | Titre officiel retrouvé dans la base IGDB livrée avec l'app : par identifiant Steam / GOG / Xbox, sinon par le titre détecté (suffixes d'édition, de région ou de langue conservés à l'affichage). Les lanceurs (Minecraft Launcher, Prism Launcher…) et les mods installés à part sont rattachés au jeu qu'ils lancent |
-| Lancement | Démarrage du jeu directement depuis la grille |
+| Lancement | Bouton « Jouer » révélé au survol de la vignette, double-clic sur la vignette, ou `Entrée` après l'avoir atteinte au clavier (`Tab`) |
+| Vignettes | Titre toujours affiché sous la cover, pour distinguer deux exécutables d'un même jeu (lanceur alternatif, version moddée) ; « Jouer » et le menu ⋮ se déplient au survol ou au focus |
 | Favoris | Étoile sur la vignette, jeux épinglés en tête de grille |
 | Tri alphabétique | Bibliothèque ordonnée par nom, favoris d'abord |
-| Covers | Jaquette téléchargée à l'ajout et gardée en cache. Celle de Steam est préférée, même pour un jeu installé ailleurs, pour qu'un même jeu ait toujours la même image ; sinon celle d'IGDB. Affichée en entier, sans rognage. Hors ligne, elle reste en attente et arrive au retour du réseau |
+| Covers | Jaquette téléchargée à l'ajout et gardée en cache. Celle de Steam est préférée, même pour un jeu installé ailleurs, pour qu'un même jeu ait toujours la même image ; sinon celle d'IGDB. Affichée en entier, sans rognage, sur un fond flou tiré de la cover. Hors ligne, elle reste en attente — un reflet animé le signale sur la vignette — et arrive au retour du réseau |
 | Icône automatique | Icône extraite du `.exe`, affichée sur un fond teinté quand le jeu n'a pas de cover |
 | Dernier lancement | Date du dernier démarrage enregistrée par jeu |
 | Voir le dossier | Ouverture de l'explorateur sur l'exécutable, depuis le menu ⋮ de la vignette |
@@ -94,7 +97,7 @@
 Quatre façons de lancer une recherche :
 
 1. **À l'ajout d'un emplacement** — scan ciblé sur le dossier qui vient d'être choisi
-2. **Vignette « Rechercher des jeux »** dans la bibliothèque
+2. **Bouton « Ajouter » → « Rechercher des jeux »** dans la barre d'en-tête de la bibliothèque (ou sur l'écran d'accueil quand elle est vide)
 3. **Bouton « Scanner maintenant »** dans les paramètres
 4. **Au démarrage** si le scan automatique est activé — silencieux, avec une notification cliquable en cas de nouveautés
 
@@ -112,6 +115,7 @@ Quatre façons de lancer une recherche :
 | Géométrie mémorisée | Taille, position et état maximisé repris d'une session à l'autre |
 | Garde-fou d'affichage | La position n'est restaurée que si la fenêtre retombe sur un écran branché |
 | Dimensions | 1280 × 720 au premier lancement, minimum 960 × 540 |
+| Barre de titre | Suit le thème de l'application plutôt que celui de Windows ; aucun flash d'une autre couleur au démarrage |
 | Barre système | Icône de notification avec « Ouvrir Unified », « Ouvrir le wiki » et « Quitter » |
 | Au lancement d'un jeu | Ne rien faire, réduire, fermer dans le tray ou quitter — au choix dans les paramètres |
 | Instance unique | Relancer Unified ramène la fenêtre existante au lieu d'en ouvrir une seconde |
@@ -128,15 +132,15 @@ Actifs uniquement lorsque la fenêtre d'Unified a le focus — rien n'est capté
 
 ### ⚙️ Paramètres
 
-Menu dédié accessible depuis la bibliothèque, réparti en trois onglets. Chaque changement est persisté immédiatement.
+Menu dédié accessible par l'engrenage de la barre d'en-tête, réparti en trois onglets. Chaque changement est persisté immédiatement.
 
 | Onglet | Paramètres |
 | --- | --- |
 | **Général** | Notifications, confirmation avant suppression, emplacements de recherche (+ « Scanner maintenant »), scan au démarrage, réinitialisation des mémoires de recherche |
-| **Apparence** | Thème sombre |
+| **Apparence** | Thème sombre (bleu nuit, activé par défaut) ou clair, appliqué immédiatement — aussi basculable d'un clic par le bouton soleil / lune de la barre d'en-tête |
 | **Système** | Mises à jour automatiques, lancement au démarrage de Windows, minimisation dans le tray, comportement au lancement d'un jeu, effacement des données utilisateur (avec confirmation ; la fenêtre se recharge aussitôt, sans redémarrage, sur une bibliothèque vide et les paramètres par défaut) |
 
-> ⚠️ Le thème sombre, les mises à jour automatiques et le lancement au démarrage de Windows sont présents dans l'interface et persistés, mais pas encore appliqués — voir la [roadmap](#-roadmap).
+> ⚠️ Les mises à jour automatiques et le lancement au démarrage de Windows sont présents dans l'interface et persistés, mais pas encore appliqués — voir la [roadmap](#-roadmap).
 
 ### 🔔 Notifications
 
@@ -234,9 +238,10 @@ Unified/
 │
 ├── src/                      # Processus de rendu (frontend Vue)
 │   ├── main.ts               # Bootstrap Vue + Vuetify + Vue Router
+│   ├── theme.ts              # Palettes Vuetify des thèmes sombre et clair
 │   ├── components/           # Un .vue par écran, sa logique dans le .component.ts voisin
 │   │   ├── unified.vue       # Racine <v-app> avec <router-view>
-│   │   ├── library.vue       # Grille de jeux
+│   │   ├── library.vue       # Barre d'en-tête et grille de jeux
 │   │   ├── scan-dialog.vue   # Validation des candidats détectés
 │   │   └── settings.vue      # Paramètres par onglets
 │   ├── services/             # Composables (library, favorites, scan, settings, notification, shell)
@@ -298,11 +303,13 @@ Ces fichiers se trouvent dans :
 ### 🎮 Bibliothèque
 
 - [x] Tri alphabétique de la bibliothèque
-- [ ] Barre de recherche / filtre par nom
+- [x] Barre de recherche / filtre par nom
 - [ ] Tri par critères multiples (nom, dernier lancement, temps de jeu, date d'ajout)
 - [ ] Vue liste vs vue grille (toggle)
 - [ ] Zoom sur la grille (taille des cartes réglable)
 - [x] Jeux favoris / épinglés en haut
+- [ ] Section « Récemment joués » : rangée des derniers jeux lancés en tête de bibliothèque
+- [ ] Icône de source sur chaque vignette (Steam, GOG, Xbox, ajout manuel…)
 - [x] Option pour ouvrir le dossier du jeu
 
 ### 🏷 Métadonnées des jeux
@@ -323,7 +330,7 @@ Ces fichiers se trouvent dans :
 
 ### ⚙️ Paramètres
 
-- [ ] Thème clair / sombre
+- [x] Thème clair / sombre
 - [ ] Démarrage automatique avec Windows
 - [x] Réduction dans la barre système (system tray)
 - [x] Comportement au lancement d'un jeu (ne rien faire / réduire / fermer dans le tray / quitter)
@@ -335,6 +342,9 @@ Ces fichiers se trouvent dans :
 
 ### 🖥 Interface
 
+- [x] Barre d'en-tête (recherche, ajout, paramètres) et écran d'accueil pour une bibliothèque vide
+- [ ] Page « Fiche de jeu » : informations de la base de jeux IGDB et de la bibliothèque (temps passé, dernier lancement)
+- [ ] État Steam : indiquer si le client Steam est lancé, et le démarrer au besoin avant un jeu Steam
 - [ ] Wizard d'initialisation au premier lancement
 - [ ] Bouton aide
 
@@ -347,6 +357,9 @@ Ces fichiers se trouvent dans :
 _Version en cours de développement._
 
 - Bibliothèque de jeux : ajout, suppression, lancement, tri alphabétique
+- Barre d'en-tête avec recherche par nom, bouton « Ajouter » et accès aux paramètres ; écran d'accueil quand la bibliothèque est vide
+- Grille adaptative de vignettes : cover en plein cadre, titre toujours visible, actions au survol, lancement au double-clic ou au clavier
+- Thème sombre bleu nuit par défaut, thème clair au choix ; la barre de titre Windows suit le thème
 - Jeux favoris épinglés en tête de grille
 - Action « Voir le dossier » depuis le menu de la vignette
 - Détection semi-automatique : scan des emplacements configurés, validation avant ajout, mémoire des refus

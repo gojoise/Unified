@@ -10,7 +10,7 @@ import { compareByFavorite } from './favorites.service';
 export async function loadLibrary(): Promise<any[]> {
   return window.ipcRenderer.loadLibrary();
 }
-export async function addGame(): Promise<void> {
+export async function addGame(): Promise<'added' | 'duplicate' | 'canceled'> {
   return window.ipcRenderer.addGame();
 }
 export async function launchGame(path: string): Promise<void> {
@@ -43,6 +43,10 @@ export function startCoverSync(): void {
 // la bibliothèque sans que les deux composants aient à se connaître.
 const library = ref<any[]>([]);
 const loading = ref(new Map<string, boolean>());
+// Premier chargement terminé : distingue une bibliothèque vide d'une
+// bibliothèque pas encore lue, pour ne pas afficher l'écran d'accueil un instant
+// au démarrage.
+const loaded = ref(false);
 
 /**
  * Composable gérant la bibliothèque de jeux côté renderer.
@@ -51,11 +55,13 @@ const loading = ref(new Map<string, boolean>());
  * - `library`  — liste des jeux chargés depuis le JSON persistant
  * - `loading`  — Map<chemin, booléen> indiquant les jeux en cours de lancement
  *               (délai minimum de 2 s pour laisser l'animation visible)
+ * - `loaded`   — vrai une fois la bibliothèque lue au moins une fois
  *
  * Actions : `load`, `add`, `launch`, `remove`
  */
 export function useLibrary() {
-  const { notifySuccess, notifyError, notifyWarning } = useNotification();
+  const { notifySuccess, notifyInfo, notifyError, notifyWarning } =
+    useNotification();
 
   const load = async () => {
     try {
@@ -65,12 +71,20 @@ export function useLibrary() {
     } catch (error) {
       notifyWarning('Impossible de charger la bibliothèque');
       return [];
+    } finally {
+      loaded.value = true;
     }
   };
 
   const add = async () => {
     try {
-      await addGame();
+      const result = await addGame();
+      // Dialogue fermé sans choix : rien ne s'est passé, rien à annoncer.
+      if (result === 'canceled') return;
+      if (result === 'duplicate') {
+        notifyInfo('Ce jeu est déjà dans la bibliothèque');
+        return;
+      }
       await load();
       notifySuccess('Jeu ajouté à la bibliothèque');
     } catch (error) {
@@ -112,5 +126,14 @@ export function useLibrary() {
     )
   );
 
-  return { library, sortedLibrary, loading, load, add, launch, remove };
+  return {
+    library,
+    sortedLibrary,
+    loading,
+    loaded,
+    load,
+    add,
+    launch,
+    remove,
+  };
 }

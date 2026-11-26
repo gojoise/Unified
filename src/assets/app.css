@@ -7,6 +7,15 @@
  */
 
 /*
+ * Vuetify affiche en permanence la barre de défilement de la page. Sur l'écran
+ * Paramètres, où seul le panneau de droite défile, elle resterait vide à côté
+ * de celle du panneau : elle n'apparaît plus que si la page déborde.
+ */
+html {
+  overflow-y: auto;
+}
+
+/*
  * Menus contextuels (carte de jeu, candidat de recherche).
  * Vuetify pose un spacer de 32 px entre l'icône et le texte d'un v-list-item —
  * calibré pour une liste de navigation, trop large pour un menu compact.

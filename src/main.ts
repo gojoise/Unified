@@ -6,6 +6,7 @@ import * as components from 'vuetify/components';
 import * as directives from 'vuetify/directives';
 import '@mdi/font/css/materialdesignicons.css'; // Ensure you are using css-loader
 import './assets/app.css';
+import { darkTheme, lightTheme } from './theme';
 
 import { initSettings } from './services/settings.service';
 import { startCoverSync } from './services/library.service';
@@ -40,6 +41,11 @@ const vuetify = createVuetify({
   directives,
   icons: {
     defaultSet: 'mdi',
+  },
+  // Thème actif piloté par le réglage « Thème sombre » (voir unified.vue).
+  theme: {
+    defaultTheme: 'dark',
+    themes: { dark: darkTheme, light: lightTheme },
   },
 });
 

@@ -43,7 +43,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   enableNotifications: true,
   enableAutoUpdate: false,
   launchAtWindowsBoot: true,
-  enableDarkTheme: false,
+  enableDarkTheme: true,
   searchLocations: [],
   ignoredPaths: [],
   dismissedPaths: [],

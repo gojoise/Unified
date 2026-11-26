@@ -1,11 +1,24 @@
+/* L'écran tient exactement dans la fenêtre : la page ne défile pas, seul le
+   panneau de contenu le fait. Les onglets restent ainsi toujours visibles. */
 .tabs-container {
+  box-sizing: border-box;
+  height: 100vh;
   padding-left: 25px;
   padding-top: 25px;
 }
 
-.tabs-window-flex {
+/* Les onglets gardent leur hauteur naturelle au lieu de s'étirer sur toute
+   la colonne. */
+.tabs-container > .v-tabs {
+  flex: 0 0 auto;
+  align-self: flex-start;
+}
+
+.settings-content {
   flex: 1 1 0%;
   min-width: 0;
+  overflow-y: auto;
+  padding-bottom: 24px;
 }
 
 .exit-fab {
