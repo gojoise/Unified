@@ -326,7 +326,9 @@ Ces fichiers se trouvent dans :
 - [ ] Détection automatique des jeux
 - [ ] Reconnaître un emplacement pointé trop haut (dossier contenant des dossiers de jeux)
 - [ ] Surveillance des emplacements (détection sans relancer l'application)
+- [ ] Détection des jeux désinstallés hors d'Unified (exécutable disparu) : signaler la vignette et proposer de la retirer
 - [ ] Reconnaissance des jeux via émulateur (ROMs et émulateur associé)
+- [ ] Prise en charge d'autres stores : **Epic Games**, **Ubisoft Connect** et **EA app** (ex-Origin) — lecture de leurs manifestes d'installation, comme pour Steam, GOG et Xbox
 
 ### ⚙️ Paramètres
 
