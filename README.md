@@ -126,7 +126,7 @@ Actifs uniquement lorsque la fenêtre d'Unified a le focus — rien n'est capté
 
 | Raccourci | Action |
 | --- | --- |
-| `Ctrl` + `I` | Ouvrir les outils de développement |
+| `Ctrl` + `I` | Ouvrir les outils de développement (`npm run dev` uniquement) |
 | `F1` | Ouvrir le wiki GitHub |
 | `Ctrl` + `Q` | Quitter l'application |
 

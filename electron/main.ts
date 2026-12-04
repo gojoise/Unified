@@ -183,7 +183,7 @@ function createWindow() {
 
 /**
  * Raccourcis de l'application :
- *   Ctrl+I  — DevTools
+ *   Ctrl+I  — DevTools (mode dev uniquement)
  *   F1      — Wiki GitHub
  *   Ctrl+Q  — Quitter
  *
@@ -197,15 +197,23 @@ function createWindow() {
  */
 function registerWindowShortcuts(window: BrowserWindow) {
   window.webContents.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown') return
+    // Touche maintenue : seul le premier appui compte, sinon F1 ouvrirait un
+    // onglet du wiki par répétition.
+    if (input.type !== 'keyDown' || input.isAutoRepeat) return
 
     // meta couvre Cmd sur macOS, comme le faisait « CommandOrControl ».
-    const modifier = input.control || input.meta
+    // Combinaisons exactes : Ctrl+Maj+Q ou Ctrl+Alt+I ne déclenchent rien.
+    const modifier = (input.control || input.meta) && !input.alt && !input.shift
+    const noModifier = !input.control && !input.meta && !input.alt && !input.shift
+    // input.key suit la disposition du clavier (Ctrl+Q reste Ctrl+Q en AZERTY,
+    // ce que input.code ne ferait pas) ; la minuscule neutralise Verr. Maj.
     const key = input.key.toLowerCase()
 
-    if (modifier && key === 'i') {
+    // Outils de développement réservés au mode dev : la version installée ne
+    // les ouvre pas.
+    if (modifier && key === 'i' && !app.isPackaged) {
       window.webContents.openDevTools()
-    } else if (key === 'f1') {
+    } else if (noModifier && key === 'f1') {
       shell.openExternal(WIKI_URL)
     } else if (modifier && key === 'q') {
       quitApp()
