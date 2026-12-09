@@ -1,0 +1,16 @@
+/* Carte centrée dans la fenêtre ; la page défile si la liste des dossiers
+   dépasse la hauteur disponible. */
+.welcome {
+  box-sizing: border-box;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+}
+
+.welcome-card {
+  width: 100%;
+  max-width: 720px;
+  background: transparent;
+}

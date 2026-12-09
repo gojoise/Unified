@@ -116,6 +116,7 @@
           Rechercher des jeux
         </v-btn>
         <v-btn
+          color="primary"
           variant="tonal"
           rounded="pill"
           prepend-icon="mdi-file-plus-outline"

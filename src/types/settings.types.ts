@@ -16,6 +16,8 @@ export interface AppSettings {
   autoScan: boolean;
   minimizeToTray: boolean;
   gameStartBehavior: GameStartBehavior;
+  /** Le wizard du premier lancement a été validé ou reporté. */
+  setupWizardSeen: boolean;
 }
 
 /** Format de persistance d'un paramètre dans settings.json */
@@ -37,6 +39,7 @@ export const SETTINGS_LABELS: Record<keyof AppSettings, string> = {
   autoScan: 'Scan automatique',
   minimizeToTray: 'Minimiser dans le tray',
   gameStartBehavior: "Comportement au lancement d'un jeu",
+  setupWizardSeen: 'Wizard du premier lancement',
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -51,4 +54,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   autoScan: false,
   minimizeToTray: false,
   gameStartBehavior: 'nothing',
+  // true : seul un settings.json neuf l'écrit à false (electron/settings.ts),
+  // une installation antérieure au wizard n'a pas la clé et ne le voit pas.
+  setupWizardSeen: true,
 };

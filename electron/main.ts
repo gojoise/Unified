@@ -7,6 +7,7 @@ import { scanLocations, abortScan } from './gameScanner'
 import { loadWindowState, trackWindowState, MIN_WINDOW_SIZE } from './windowState'
 import { openGameDatabase } from './gameDb/gameDatabase'
 import { clearUserData } from './userData'
+import { suggestSearchLocations } from './locationSuggestions'
 import path from 'node:path'
 
 
@@ -370,6 +371,9 @@ ipcMain.handle('save-setting-value', (_event, code: string, value: any) => {
 });
 ipcMain.handle('add-search-location', async () => {
   return await addSearchLocation();
+});
+ipcMain.handle('suggest-search-locations', () => {
+  return suggestSearchLocations();
 });
 ipcMain.handle('get-setting-value', (_event, code: string) => {
   return getSettingValue(code);

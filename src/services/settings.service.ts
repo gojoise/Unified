@@ -36,6 +36,7 @@ function applyRecords(records: SettingRecord[]) {
   store.autoScan = get('autoScan');
   store.minimizeToTray = get('minimizeToTray');
   store.gameStartBehavior = get('gameStartBehavior');
+  store.setupWizardSeen = get('setupWizardSeen');
 }
 
 /** Charge les paramètres depuis le disque et peuple le store. À appeler une seule fois au démarrage. */
@@ -74,9 +75,9 @@ export async function addSearchLocation(): Promise<string | null> {
 }
 
 /**
- * Ajoute un emplacement de recherche et le persiste.
- * Point d'entrée unique : utilisé par les paramètres comme par la bibliothèque
- * quand aucun emplacement n'est encore configuré.
+ * Ajoute un emplacement de recherche et le persiste aussitôt. Utilisé par la
+ * bibliothèque quand aucun emplacement n'est encore configuré ; les paramètres
+ * et le wizard passent par le composant search-locations.
  */
 export async function addLocation(): Promise<string | null> {
   const chosen = await addSearchLocation();
@@ -88,10 +89,26 @@ export async function addLocation(): Promise<string | null> {
   return chosen;
 }
 
-/** Retire l'emplacement de recherche à l'index donné et persiste la liste. */
-export async function removeLocation(index: number): Promise<void> {
-  store.searchLocations.splice(index, 1);
-  await saveSettingValue('searchLocations', toRaw(store.searchLocations));
+// --- Wizard du premier lancement --------------------------------------------
+
+/** Dossiers de jeux probables de la machine, pour pré-remplir le wizard. */
+export async function suggestSearchLocations(): Promise<string[]> {
+  return window.ipcRenderer.suggestSearchLocations();
+}
+
+/** « Valider » : enregistre les emplacements retenus dans le wizard. */
+export async function saveSearchLocations(locations: string[]): Promise<void> {
+  store.searchLocations = [...locations];
+  await saveSettingValue('searchLocations', [...locations]);
+}
+
+/**
+ * Le wizard ne s'affiche qu'une fois, qu'il soit validé ou reporté avec
+ * « Peut-être plus tard » : sans cela il reviendrait à chaque lancement.
+ */
+export async function markSetupWizardSeen(): Promise<void> {
+  store.setupWizardSeen = true;
+  await saveSettingValue('setupWizardSeen', true);
 }
 
 // --- Mémoires de la recherche de jeux ---------------------------------------

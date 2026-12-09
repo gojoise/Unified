@@ -20,6 +20,10 @@ export function initializeSettingsDefaults(): Setting[] {
     new Setting('ignoredPaths',         'Dossiers exclus de la recherche',              []),
     new Setting('dismissedPaths',       'Jeux écartés lors des recherches',             []),
     new Setting('gameStartBehavior',    'Comportement au lancement d\'un jeu',          'nothing'),
+    // false uniquement ici, à la création du fichier : une installation déjà
+    // configurée, dont settings.json ne porte pas la clé, retombe sur le défaut
+    // du renderer (true) et ne voit pas le wizard.
+    new Setting('setupWizardSeen',      'Wizard du premier lancement affiché',          false),
   ];
 
   try {

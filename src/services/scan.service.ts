@@ -12,8 +12,8 @@ import type {
 /**
  * Détection semi-automatique côté renderer.
  *
- * Singleton au niveau du module, comme notification.service : les quatre points
- * d'entrée (bibliothèque, paramètres, ajout d'un emplacement, scan au démarrage)
+ * Singleton au niveau du module, comme notification.service : les points
+ * d'entrée (bibliothèque, sortie des paramètres, wizard, scan au démarrage)
  * partagent le même état et le même dialogue de validation, monté une seule fois
  * dans `unified.vue`.
  */

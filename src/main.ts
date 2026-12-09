@@ -8,13 +8,14 @@ import '@mdi/font/css/materialdesignicons.css'; // Ensure you are using css-load
 import './assets/app.css';
 import { darkTheme, lightTheme } from './theme';
 
-import { initSettings } from './services/settings.service';
+import { initSettings, useSettingsStore } from './services/settings.service';
 import { startCoverSync } from './services/library.service';
 
 // Components
 import Library from './components/library.vue';
 import Settings from './components/settings.vue';
 import Unified from './components/unified.vue';
+import Welcome from './components/welcome.vue';
 
 // Configure Vue Router
 // Historique par hash : en production la page est chargée en file://, où
@@ -33,7 +34,20 @@ const router = createRouter({
       name: 'Settings',
       component: Settings,
     },
+    {
+      path: '/welcome',
+      name: 'Welcome',
+      component: Welcome,
+    },
   ],
+});
+
+// Premier lancement : toute navigation mène au wizard tant qu'il n'a été ni
+// validé ni reporté. La garde couvre aussi la route initiale.
+router.beforeEach((to) => {
+  if (!useSettingsStore().setupWizardSeen && to.name !== 'Welcome') {
+    return { name: 'Welcome' };
+  }
 });
 
 const vuetify = createVuetify({
@@ -52,9 +66,11 @@ const vuetify = createVuetify({
 const app = createApp(Unified);
 
 app.use(vuetify);
-app.use(router);
 
+// Le routeur n'est installé qu'une fois les paramètres chargés : son
+// installation déclenche la navigation initiale, dont la garde lit le store.
 initSettings().then(() => {
+  app.use(router);
   app.mount('#app');
   startCoverSync();
 });

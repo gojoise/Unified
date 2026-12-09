@@ -1,9 +1,8 @@
-import { ref, watch } from 'vue';
+import { ref, toRaw, watch } from 'vue';
+import { onBeforeRouteLeave } from 'vue-router';
 import {
   useSettingsStore,
   saveSettingValue,
-  addLocation,
-  removeLocation,
   forgetPaths,
   clearUserData,
 } from '../services/settings.service';
@@ -20,15 +19,15 @@ export default {
   setup() {
     const { notifySuccess, notifyError } = useNotification();
     const tab = ref('option-1');
-    const hoveredIndex = ref<number | null>(null);
     const settings = useSettingsStore();
-    const { scan, runScan } = useScan();
+    const { runScan } = useScan();
 
+    // toRaw : l'IPC ne sait pas cloner le proxy réactif d'un tableau.
     const watchKey = (key: keyof AppSettings) =>
       watch(
         () => settings[key],
         async (v) => {
-          await saveSettingValue(key, v);
+          await saveSettingValue(key, toRaw(v));
           notifySuccess(`Paramètre "${SETTINGS_LABELS[key]}" enregistré`);
         }
       );
@@ -41,29 +40,21 @@ export default {
     watchKey('autoScan');
     watchKey('minimizeToTray');
     watchKey('gameStartBehavior');
+    // Le composant search-locations remplace le tableau à chaque modification.
+    watchKey('searchLocations');
 
-    /**
-     * Ajout d'un emplacement, suivi d'un scan ciblé sur ce seul dossier :
-     * l'action doit produire un résultat visible immédiatement.
-     */
-    const onAddLocation = async () => {
-      try {
-        const chosen = await addLocation();
-        if (!chosen) return;
-        notifySuccess('Emplacement ajouté');
-        await runScan([chosen]);
-      } catch {
-        notifyError("Impossible d'ajouter l'emplacement de recherche");
-      }
-    };
-
-    const onDeleteLocation = async (index: number) => {
-      await removeLocation(index);
-      notifySuccess('Emplacement supprimé');
-    };
-
-    /** Rescan complet de tous les emplacements configurés. */
-    const onScanNow = () => runScan();
+    // Les dossiers ajoutés ne sont pas scannés un par un pendant l'édition :
+    // un seul scan, ciblé sur les nouveaux, part à la sortie de l'écran et
+    // s'affiche par-dessus la bibliothèque.
+    const initialLocations = new Set(
+      settings.searchLocations.map((location) => location.toLowerCase())
+    );
+    onBeforeRouteLeave(() => {
+      const added = settings.searchLocations.filter(
+        (location) => !initialLocations.has(location.toLowerCase())
+      );
+      if (added.length > 0) void runScan([...added]);
+    });
 
     /** Vide une mémoire de recherche : les jeux concernés redeviennent proposables. */
     const onForget = async (key: 'ignoredPaths' | 'dismissedPaths') => {
@@ -102,12 +93,7 @@ export default {
       appCommit: __APP_COMMIT__,
       tab,
       settings,
-      scan,
-      hoveredIndex,
       gameStartBehaviorOptions,
-      onAddLocation,
-      onDeleteLocation,
-      onScanNow,
       onForget,
       clearDialog,
       clearing,

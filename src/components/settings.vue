@@ -66,60 +66,14 @@
                 <v-divider class="my-4"></v-divider>
 
                 <!-- Détection des jeux : les emplacements servent au scan manuel
-                   comme au scan de démarrage, ils restent donc toujours visibles. -->
+                   comme au scan de démarrage, ils restent donc toujours visibles.
+                   Les dossiers ajoutés sont scannés à la sortie de l'écran. -->
                 <v-col cols="12">
-                  <div class="d-flex align-center text-h6 mt-2 mb-1">
-                    <span>Emplacements de recherche</span>
-                    <v-spacer></v-spacer>
-                    <v-btn
-                      color="primary"
-                      variant="tonal"
-                      prepend-icon="mdi-folder-plus"
-                      @click="onAddLocation"
-                    >
-                      Ajouter
-                    </v-btn>
-                    <v-btn
-                      color="primary"
-                      class="ml-2"
-                      prepend-icon="mdi-folder-search"
-                      :disabled="
-                        settings.searchLocations.length === 0 || scan.scanning
-                      "
-                      :loading="scan.scanning"
-                      @click="onScanNow"
-                    >
-                      Scanner maintenant
-                    </v-btn>
-                  </div>
-                  <v-list class="ml-4">
-                    <v-list-item
-                      v-for="(location, i) in settings.searchLocations"
-                      :key="i"
-                      @mouseenter="hoveredIndex = Number(i)"
-                      @mouseleave="hoveredIndex = null"
-                    >
-                      <v-list-item-title>
-                        {{ location }}
-                        <v-btn
-                          v-if="hoveredIndex === i"
-                          color="error"
-                          variant="text"
-                          class="ml-2"
-                          @click="onDeleteLocation(i)"
-                        >
-                          Supprimer
-                        </v-btn>
-                      </v-list-item-title>
-                    </v-list-item>
-                    <v-list-item v-if="settings.searchLocations.length === 0">
-                      <v-list-item-title
-                        class="text-medium-emphasis text-body-2"
-                      >
-                        Aucun emplacement configuré
-                      </v-list-item-title>
-                    </v-list-item>
-                  </v-list>
+                  <div class="text-h6 mt-2 mb-1">Emplacements de recherche</div>
+                  <search-locations
+                    v-model="settings.searchLocations"
+                    class="ml-4"
+                  />
                 </v-col>
 
                 <!-- Mémoires de la recherche : deux listes, réinitialisables séparément -->
@@ -314,8 +268,10 @@
 
 <script lang="ts">
   import Settings from './settings.component.ts';
+  import SearchLocations from './search-locations.vue';
 
   export default {
+    components: { SearchLocations },
     setup: Settings.setup,
   };
 </script>

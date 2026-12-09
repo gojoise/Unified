@@ -78,6 +78,8 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   addSearchLocation: () => ipcRenderer.invoke('add-search-location'),
   /** Retourne la valeur d'un paramètre par son code. */
   getSettingValue: (code: string) => ipcRenderer.invoke('get-setting-value', code),
+  /** Retourne les dossiers de jeux probables de la machine, proposés au premier lancement. */
+  suggestSearchLocations: () => ipcRenderer.invoke('suggest-search-locations'),
   /** Efface bibliothèque, paramètres et caches, puis recharge la fenêtre dans l'état d'une première installation. */
   clearUserData: () => ipcRenderer.invoke('clear-user-data'),
 })
