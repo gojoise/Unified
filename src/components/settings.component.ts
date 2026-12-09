@@ -8,6 +8,7 @@ import {
   clearUserData,
 } from '../services/settings.service';
 import { useScan } from '../services/scan.service';
+import { FEATURES } from '../features';
 import { useNotification } from '../services/notification.service';
 import {
   type AppSettings,
@@ -96,6 +97,9 @@ export default {
     ];
 
     return {
+      features: FEATURES,
+      appVersion: __APP_VERSION__,
+      appCommit: __APP_COMMIT__,
       tab,
       settings,
       scan,

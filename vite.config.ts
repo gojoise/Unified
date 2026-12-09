@@ -1,10 +1,32 @@
 import { defineConfig } from 'vite'
 import path from 'node:path'
+import fs from 'node:fs'
+import { execSync } from 'node:child_process'
 import electron from 'vite-plugin-electron/simple'
 import vue from '@vitejs/plugin-vue'
 
+// Version affichée en pied des paramètres. Figée au build plutôt que demandée
+// au main par IPC : c'est une constante, la même que app.getVersion().
+const appVersion: string = JSON.parse(
+  fs.readFileSync(path.join(__dirname, 'package.json'), 'utf-8'),
+).version
+
+// Commit du build, pour savoir quelle version exacte un testeur a installée.
+// Vide hors d'un dépôt git (archive des sources) : le pied s'en passe.
+function readCommit(): string {
+  try {
+    return execSync('git rev-parse --short HEAD', { encoding: 'utf-8' }).trim()
+  } catch {
+    return ''
+  }
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion),
+    __APP_COMMIT__: JSON.stringify(readCommit()),
+  },
   plugins: [
     vue(),
     electron({

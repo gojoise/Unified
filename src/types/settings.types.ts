@@ -42,7 +42,7 @@ export const SETTINGS_LABELS: Record<keyof AppSettings, string> = {
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   enableNotifications: true,
   enableAutoUpdate: false,
-  launchAtWindowsBoot: true,
+  launchAtWindowsBoot: false,
   enableDarkTheme: true,
   searchLocations: [],
   ignoredPaths: [],

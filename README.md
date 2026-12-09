@@ -8,7 +8,7 @@
 
 <br />
 
-![Version](https://img.shields.io/badge/version-0.1.0-6750A4?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-0.1.0--alpha-6750A4?style=for-the-badge)
 ![Statut](https://img.shields.io/badge/statut-en%20développement-F9A825?style=for-the-badge)
 ![Plateforme](https://img.shields.io/badge/plateforme-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)
 
@@ -27,7 +27,7 @@
 <table>
   <tr>
     <td align="right"><b>Version actuelle</b></td>
-    <td><code>0.1.0</code></td>
+    <td><code>0.1.0-alpha</code></td>
   </tr>
   <tr>
     <td align="right"><b>Statut</b></td>
@@ -138,9 +138,9 @@ Menu dédié accessible par l'engrenage de la barre d'en-tête, réparti en troi
 | --- | --- |
 | **Général** | Notifications, confirmation avant suppression, emplacements de recherche (+ « Scanner maintenant »), scan au démarrage, réinitialisation des mémoires de recherche |
 | **Apparence** | Thème sombre (bleu nuit, activé par défaut) ou clair, appliqué immédiatement — aussi basculable d'un clic par le bouton soleil / lune de la barre d'en-tête |
-| **Système** | Mises à jour automatiques, lancement au démarrage de Windows, minimisation dans le tray, comportement au lancement d'un jeu, effacement des données utilisateur (avec confirmation ; la fenêtre se recharge aussitôt, sans redémarrage, sur une bibliothèque vide et les paramètres par défaut) |
+| **Système** | Lancement au démarrage de Windows (désactivé par défaut ; Unified démarre alors discrètement dans la barre système), minimisation dans le tray, comportement au lancement d'un jeu, effacement des données utilisateur (avec confirmation ; la fenêtre se recharge aussitôt, sans redémarrage, sur une bibliothèque vide et les paramètres par défaut) |
 
-> ⚠️ Les mises à jour automatiques et le lancement au démarrage de Windows sont présents dans l'interface et persistés, mais pas encore appliqués — voir la [roadmap](#-roadmap).
+En bas de la colonne des onglets : numéro de version et commit du build, à recopier dans un rapport de bug.
 
 ### 🔔 Notifications
 
@@ -196,7 +196,7 @@ npm run dev
 `npm run build` génère un installeur NSIS dans `release/{version}/` :
 
 ```
-release/0.1.0/Unified-Windows-0.1.0-Setup.exe
+release/0.1.0-alpha/Unified-Windows-0.1.0-alpha-Setup.exe
 ```
 
 > ⚠️ Unified ne cible actuellement que **Windows x64**. Le support Linux et macOS n'est pas assuré.
@@ -333,13 +333,14 @@ Ces fichiers se trouvent dans :
 ### ⚙️ Paramètres
 
 - [x] Thème clair / sombre
-- [ ] Démarrage automatique avec Windows
+- [x] Démarrage automatique avec Windows
 - [x] Réduction dans la barre système (system tray)
 - [x] Comportement au lancement d'un jeu (ne rien faire / réduire / fermer dans le tray / quitter)
 
 ### 🔔 Notifications
 
 - [x] Service de messages pour afficher des notifications
+- [ ] Service de log : erreurs et évènements écrits dans un fichier du dossier de l'application, à joindre aux rapports de bug
 - [x] Remontée des erreurs via le service de notifications
 
 ### 🖥 Interface
@@ -354,7 +355,7 @@ Ces fichiers se trouvent dans :
 
 ## 📌 Historique des versions
 
-### `0.1.0` — Septembre 2026
+### `0.1.0-alpha` — Septembre 2026
 
 _Version en cours de développement._
 
@@ -372,6 +373,8 @@ _Version en cours de développement._
 - Enregistrement de la date de dernier lancement
 - Menu de paramètres par onglets, avec effacement des données utilisateur
 - Réduction dans la barre système et comportement configurable au lancement d'un jeu
+- Lancement au démarrage de Windows, directement dans la barre système
+- Numéro de version et commit du build affichés en bas des paramètres
 - Mémorisation de la taille, de la position et de l'état maximisé de la fenêtre
 - Raccourcis clavier limités à la fenêtre de l'application
 - Service de notifications global

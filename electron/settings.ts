@@ -11,7 +11,7 @@ export function initializeSettingsDefaults(): Setting[] {
   const defaults: Setting[] = [
     new Setting('enableNotifications',  'Activer les notifications',                    true),
     new Setting('enableAutoUpdate',     'Activer les mises à jour automatiques',         false),
-    new Setting('launchAtWindowsBoot',  'Lancer au démarrage de Windows',               true),
+    new Setting('launchAtWindowsBoot',  'Lancer au démarrage de Windows',               false),
     new Setting('enableDarkTheme',      'Thème sombre',                                 true),
     new Setting('searchLocations',      'Emplacements de recherche',                    []),
     new Setting('confirmBeforeDelete',  'Confirmer avant suppression',                  false),

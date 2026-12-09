@@ -1,7 +1,7 @@
 {
   "name": "unified",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.0-alpha",
   "description": "Lanceur de bibliothèque de jeux",
   "author": "gojoise",
   "type": "module",

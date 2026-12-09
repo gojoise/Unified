@@ -10,19 +10,30 @@
     </router-link>
   </div>
   <div class="d-flex flex-row tabs-container">
-    <v-tabs v-model="tab" color="primary" direction="vertical">
-      <v-tab prepend-icon="mdi-cog" text="Général" value="option-1"></v-tab>
-      <v-tab
-        prepend-icon="mdi-palette"
-        text="Apparence"
-        value="option-2"
-      ></v-tab>
-      <v-tab
-        prepend-icon="mdi-desktop-classic"
-        text="Système"
-        value="option-3"
-      ></v-tab>
-    </v-tabs>
+    <!-- Colonne de navigation : les onglets en haut, la version en bas, comme
+         le pied de paramètres de Discord. Un testeur la recopie telle quelle
+         dans un rapport de bug. -->
+    <div class="settings-nav">
+      <v-tabs v-model="tab" color="primary" direction="vertical">
+        <v-tab prepend-icon="mdi-cog" text="Général" value="option-1"></v-tab>
+        <v-tab
+          prepend-icon="mdi-palette"
+          text="Apparence"
+          value="option-2"
+        ></v-tab>
+        <v-tab
+          prepend-icon="mdi-desktop-classic"
+          text="Système"
+          value="option-3"
+        ></v-tab>
+      </v-tabs>
+
+      <div class="app-version">
+        <div>Unified {{ appVersion }}</div>
+        <div v-if="appCommit">Build {{ appCommit }} · Windows x64</div>
+        <div v-else>Windows x64</div>
+      </div>
+    </div>
     <v-divider vertical></v-divider>
     <!-- Seul ce panneau défile : les onglets restent en place à gauche. -->
     <div class="settings-content">
@@ -200,7 +211,7 @@
             <v-divider></v-divider>
             <v-card-text>
               <v-row class="d-flex ml-4">
-                <v-col cols="12">
+                <v-col v-if="features.autoUpdate" cols="12">
                   <v-switch
                     v-model="settings.enableAutoUpdate"
                     label="Activer les mises à jour automatiques"

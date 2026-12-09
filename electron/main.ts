@@ -106,8 +106,29 @@ function applyNativeTheme(): 'dark' | 'light' {
   return theme
 }
 
+// Argument posé par l'inscription au démarrage de Windows : Unified démarre
+// alors dans le tray, sans ouvrir sa fenêtre au milieu de l'écran.
+const HIDDEN_ARG = '--hidden'
+const startHidden = process.argv.includes(HIDDEN_ARG)
+
+/**
+ * Inscrit ou retire Unified du démarrage de Windows (clé Run de l'utilisateur,
+ * sans droits administrateur), selon le réglage. Appelée à chaque lancement,
+ * ce qui resynchronise le registre si settings.json a changé entre-temps.
+ *
+ * Ignorée en `npm run dev` : c'est l'electron.exe du projet qui serait inscrit.
+ */
+function applyLaunchAtBoot() {
+  if (!app.isPackaged) return
+  app.setLoginItemSettings({
+    openAtLogin: getSettingValue('launchAtWindowsBoot') === true,
+    args: [HIDDEN_ARG],
+  })
+}
+
 function createWindow() {
   const theme = applyNativeTheme()
+  applyLaunchAtBoot()
 
   // Géométrie de la session précédente, ou 1280x720 (16/9) au premier lancement.
   const windowState = loadWindowState()
@@ -130,9 +151,14 @@ function createWindow() {
     },
   })
 
-  if (windowState.maximized) win.maximize()
+  // Sous Windows, maximize() rend la fenêtre visible : lancée avec Windows,
+  // elle n'est maximisée qu'au moment où l'utilisateur l'ouvre depuis le tray.
+  if (windowState.maximized) {
+    if (startHidden) win.once('show', () => win?.maximize())
+    else win.maximize()
+  }
   win.once('ready-to-show', () => {
-    win?.show()
+    if (!startHidden) win?.show()
     scheduleAutoScan()
     // Covers restées en attente à la session précédente (réseau absent).
     refreshCovers()
@@ -340,6 +366,7 @@ ipcMain.handle('load-settings', () => {
 ipcMain.handle('save-setting-value', (_event, code: string, value: any) => {
   saveSettingValue(code, value);
   if (code === 'enableDarkTheme') applyNativeTheme();
+  if (code === 'launchAtWindowsBoot') applyLaunchAtBoot();
 });
 ipcMain.handle('add-search-location', async () => {
   return await addSearchLocation();
@@ -349,4 +376,8 @@ ipcMain.handle('get-setting-value', (_event, code: string) => {
 });
 ipcMain.handle('clear-user-data', () => {
   clearUserData(win);
+  // Les paramètres sont revenus à leurs défauts, mais ce qu'ils avaient réglé
+  // hors des fichiers (registre, barre de titre) doit suivre.
+  applyLaunchAtBoot();
+  applyNativeTheme();
 });
