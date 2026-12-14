@@ -123,6 +123,9 @@ function applyLaunchAtBoot() {
   if (!app.isPackaged) return
   app.setLoginItemSettings({
     openAtLogin: getSettingValue('launchAtWindowsBoot') === true,
+    // Nom fixe plutôt que l'AppUserModelId par défaut : build/installer.nsh
+    // doit connaître la valeur exacte à supprimer à la désinstallation.
+    name: 'Unified',
     args: [HIDDEN_ARG],
   })
 }
@@ -183,8 +186,18 @@ function createWindow() {
     win.loadFile(path.join(RENDERER_DIST, 'index.html'))
   }
 
-  // VITE_PUBLIC pointe sur public/ en dev et sur dist/ en prod — le logo doit être dans public/logo.png
-  tray = new Tray(path.join(process.env.VITE_PUBLIC, 'logo.png'));
+  win.removeMenu();
+}
+
+/**
+ * Icône du tray : celle de l'exécutable, extraite à la taille native du tray.
+ * Une image réduite depuis un grand PNG sort floue en 16 px ; l'icône de l'exe
+ * est un .ico multi-tailles, et elle suivra build/icon.ico le jour où il
+ * existera, sans toucher à ce code.
+ */
+async function createTray() {
+  const icon = await app.getFileIcon(process.execPath, { size: 'small' })
+  tray = new Tray(icon);
   tray.setToolTip("Unified");
   const trayMenu = Menu.buildFromTemplate([
     {
@@ -205,7 +218,6 @@ function createWindow() {
   tray.setContextMenu(trayMenu);
   // Clic simple sur l'icône : raccourci attendu pour ressortir du tray.
   tray.on('click', showWindow);
-  win.removeMenu();
 }
 
 /**
@@ -288,6 +300,7 @@ openGameDatabase(
 app.whenReady().then(() => {
   handleCoverProtocol()
   createWindow()
+  createTray()
 })
 
 /** Délai avant le scan de démarrage : la bibliothèque doit s'afficher en premier. */

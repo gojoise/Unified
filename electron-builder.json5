@@ -40,7 +40,9 @@
     "oneClick": false,
     "perMachine": false,
     "allowToChangeInstallationDirectory": true,
-    "deleteAppDataOnUninstall": false
+    "deleteAppDataOnUninstall": false,
+    // Retire la clé Run du démarrage avec Windows à la désinstallation.
+    "include": "build/installer.nsh"
   },
   "linux": {
     "target": [
