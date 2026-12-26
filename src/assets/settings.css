@@ -25,6 +25,18 @@
   user-select: text;
 }
 
+.app-legal {
+  margin-top: 8px;
+}
+
+.app-version a {
+  color: inherit;
+}
+
+.app-version a:hover {
+  color: rgb(var(--v-theme-primary));
+}
+
 .settings-content {
   flex: 1 1 0%;
   min-width: 0;

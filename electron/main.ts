@@ -180,6 +180,13 @@ function createWindow() {
     win?.hide()
   })
 
+  // Liens externes du renderer (target="_blank") : ouverts dans le navigateur
+  // par défaut, jamais dans une nouvelle fenêtre Electron sans pont preload.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) shell.openExternal(url)
+    return { action: 'deny' }
+  })
+
   if (VITE_DEV_SERVER_URL) {
     win.loadURL(VITE_DEV_SERVER_URL)
   } else {
@@ -372,6 +379,17 @@ ipcMain.handle('extract-exe-icon', (_event, exePath: string) => {
 });
 ipcMain.handle('reveal-in-explorer', (_event, target: string) => {
   revealInExplorer(target);
+});
+/**
+ * Ouvre les licences (Unified et composants tiers) dans l'éditeur de texte du
+ * système. Généré par le build Vite : en `npm run dev`, il n'existe qu'après un
+ * premier `npm run build`. Retourne le message d'erreur, vide si tout va bien.
+ */
+ipcMain.handle('open-licenses', () => {
+  const file = app.isPackaged
+    ? path.join(process.resourcesPath, 'LICENSES.txt')
+    : path.join(RENDERER_DIST, 'LICENSES.txt')
+  return shell.openPath(file);
 });
 // --- Handlers IPC : Settings ---
 ipcMain.handle('load-settings', () => {

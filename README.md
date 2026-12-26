@@ -329,6 +329,8 @@ Ces fichiers se trouvent dans :
 - [ ] Détection des jeux désinstallés hors d'Unified (exécutable disparu) : signaler la vignette et proposer de la retirer
 - [ ] Reconnaissance des jeux via émulateur (ROMs et émulateur associé)
 - [ ] Prise en charge d'autres stores : **Epic Games**, **Ubisoft Connect** et **EA app** (ex-Origin) — lecture de leurs manifestes d'installation, comme pour Steam, GOG et Xbox
+- [ ] Jeux web installés comme applications **Chrome** / **Edge** (ex. PokéRogue) — repérés par leurs raccourcis du menu Démarrer et du Bureau
+- [ ] Jeux Android installés via **Google Play Jeux** sur PC — repérés par les raccourcis que crée Google Play Jeux
 
 ### ⚙️ Paramètres
 
@@ -350,6 +352,7 @@ Ces fichiers se trouvent dans :
 - [ ] État Steam : indiquer si le client Steam est lancé, et le démarrer au besoin avant un jeu Steam
 - [ ] Wizard d'initialisation au premier lancement
 - [ ] Bouton aide
+- [ ] Page / modale « Licences » dans l'app (licence d'Unified, composants tiers, crédit IGDB), à la place de l'ouverture de `LICENSES.txt` dans l'éditeur de texte
 
 ---
 
@@ -383,7 +386,9 @@ _Version en cours de développement._
 
 ## 📄 Licence
 
-Aucune licence n'est encore définie pour ce projet. Tant qu'un fichier `LICENSE` n'est pas ajouté, tous droits réservés par défaut.
+Unified est distribué sous licence [**MIT**](LICENSE).
+
+Les licences des composants tiers embarqués (Vue, Vuetify, Material Design Icons…) sont regroupées dans `LICENSES.txt`, généré à chaque build et accessible depuis le pied des paramètres de l'application.
 
 ### Données de jeux
 

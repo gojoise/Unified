@@ -21,6 +21,17 @@ export async function applyGameStartBehavior(): Promise<void> {
   }
 }
 
+/** Ouvre le fichier des licences (Unified et composants tiers). */
+export async function openLicenses(): Promise<void> {
+  const { notifyError } = useNotification();
+  try {
+    if (!(await window.ipcRenderer.openLicenses())) return;
+  } catch {
+    // même message qu'un fichier introuvable
+  }
+  notifyError("Impossible d'ouvrir le fichier des licences");
+}
+
 /** Ouvre l'explorateur sur le dossier du fichier, fichier sélectionné. */
 export async function revealInExplorer(target: string): Promise<void> {
   const { notifyError } = useNotification();

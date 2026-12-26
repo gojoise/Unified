@@ -41,6 +41,8 @@ interface IpcRendererWithCustomMethods extends import('electron').IpcRenderer {
   abortScan: () => Promise<void>;
   extractExeIcon: (exePath: string) => Promise<string>;
   revealInExplorer: (target: string) => Promise<void>;
+  /** Message d'erreur de shell.openPath, vide en cas de succès. */
+  openLicenses: () => Promise<string>;
   onScanProgress: (callback: (progress: import('./gameScanner').ScanProgress) => void) => () => void;
   onAutoScanResult: (callback: (candidates: import('./gameScanner').ScanCandidate[]) => void) => () => void;
   loadSettings: () => Promise<any[]>;

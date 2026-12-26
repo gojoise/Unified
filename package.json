@@ -4,6 +4,7 @@
   "version": "0.1.0-alpha",
   "description": "Lanceur de bibliothèque de jeux",
   "author": "gojoise",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -21,6 +22,7 @@
     "eslint-config-prettier": "^10.0.2",
     "eslint-plugin-prettier": "^5.2.3",
     "prettier": "^3.5.2",
+    "rollup-plugin-license": "^3.8.0",
     "typescript": "^5.2.2",
     "vite": "^5.1.6",
     "vite-plugin-electron": "^0.28.6",

@@ -9,6 +9,7 @@ import {
 import { useScan } from '../services/scan.service';
 import { FEATURES } from '../features';
 import { useNotification } from '../services/notification.service';
+import { openLicenses } from '../services/shell.service';
 import {
   type AppSettings,
   type GameStartBehavior,
@@ -91,6 +92,7 @@ export default {
       features: FEATURES,
       appVersion: __APP_VERSION__,
       appCommit: __APP_COMMIT__,
+      openLicenses,
       tab,
       settings,
       gameStartBehaviorOptions,

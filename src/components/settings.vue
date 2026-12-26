@@ -32,6 +32,15 @@
         <div>Unified {{ appVersion }}</div>
         <div v-if="appCommit">Build {{ appCommit }} · Windows x64</div>
         <div v-else>Windows x64</div>
+        <!-- Crédit demandé par les conditions d'utilisation d'IGDB, dont la
+             base de jeux livrée avec l'app est extraite. -->
+        <div class="app-legal">
+          Données de jeux :
+          <a href="https://www.igdb.com" target="_blank">IGDB.com</a>
+        </div>
+        <div>
+          <a href="#" @click.prevent="openLicenses">Licences</a>
+        </div>
       </div>
     </div>
     <v-divider vertical></v-divider>

@@ -9,14 +9,21 @@
   },
   "files": [
     "dist",
+    "!dist/LICENSES.txt",
     "dist-electron"
   ],
-  // Base de jeux générée par `npm run syncDB` : hors de l'asar, SQLite a besoin
-  // d'un vrai fichier sur disque.
   "extraResources": [
+    // Base de jeux générée par `npm run syncDB` : hors de l'asar, SQLite a
+    // besoin d'un vrai fichier sur disque.
     {
       "from": "data/games.db",
       "to": "games.db"
+    },
+    // Généré par le build Vite (vite.config.ts) : hors de l'asar, pour que
+    // l'éditeur de texte du système puisse l'ouvrir depuis les paramètres.
+    {
+      "from": "dist/LICENSES.txt",
+      "to": "LICENSES.txt"
     }
   ],
   "mac": {
@@ -41,6 +48,8 @@
     "perMachine": false,
     "allowToChangeInstallationDirectory": true,
     "deleteAppDataOnUninstall": false,
+    // Page « Contrat de licence » de l'installeur.
+    "license": "LICENSE",
     // Retire la clé Run du démarrage avec Windows à la désinstallation.
     "include": "build/installer.nsh"
   },

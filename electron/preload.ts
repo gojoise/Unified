@@ -52,6 +52,8 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   abortScan: () => ipcRenderer.invoke('abort-scan'),
   /** Ouvre l'explorateur sur le dossier du fichier, fichier sélectionné. */
   revealInExplorer: (target: string) => ipcRenderer.invoke('reveal-in-explorer', target),
+  /** Ouvre le fichier des licences ; retourne le message d'erreur, vide en cas de succès. */
+  openLicenses: () => ipcRenderer.invoke('open-licenses'),
   /** Retourne l'icône d'un exécutable en data URL (vide si le .exe n'en porte pas). */
   extractExeIcon: (exePath: string) => ipcRenderer.invoke('extract-exe-icon', exePath),
   /** Ajoute en une fois les candidats validés ; retourne le nombre de jeux ajoutés. */
