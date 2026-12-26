@@ -8,7 +8,7 @@
 
 <br />
 
-![Version](https://img.shields.io/badge/version-0.1.0--alpha-6750A4?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-0.2.0--alpha-6750A4?style=for-the-badge)
 ![Statut](https://img.shields.io/badge/statut-en%20développement-F9A825?style=for-the-badge)
 ![Plateforme](https://img.shields.io/badge/plateforme-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)
 
@@ -27,7 +27,7 @@
 <table>
   <tr>
     <td align="right"><b>Version actuelle</b></td>
-    <td><code>0.1.0-alpha</code></td>
+    <td><code>0.2.0-alpha</code></td>
   </tr>
   <tr>
     <td align="right"><b>Statut</b></td>
@@ -39,7 +39,7 @@
   </tr>
   <tr>
     <td align="right"><b>Dernière mise à jour</b></td>
-    <td>Novembre 2026</td>
+    <td>Décembre 2026</td>
   </tr>
 </table>
 
@@ -196,7 +196,7 @@ npm run dev
 `npm run build` génère un installeur NSIS dans `release/{version}/` :
 
 ```
-release/0.1.0-alpha/Unified-Windows-0.1.0-alpha-Setup.exe
+release/0.2.0-alpha/Unified-Windows-0.2.0-alpha-Setup.exe
 ```
 
 > ⚠️ Unified ne cible actuellement que **Windows x64**. Le support Linux et macOS n'est pas assuré.
@@ -350,7 +350,7 @@ Ces fichiers se trouvent dans :
 - [x] Barre d'en-tête (recherche, ajout, paramètres) et écran d'accueil pour une bibliothèque vide
 - [ ] Page « Fiche de jeu » : informations de la base de jeux IGDB et de la bibliothèque (temps passé, dernier lancement)
 - [ ] État Steam : indiquer si le client Steam est lancé, et le démarrer au besoin avant un jeu Steam
-- [ ] Wizard d'initialisation au premier lancement
+- [x] Wizard d'initialisation au premier lancement
 - [ ] Bouton aide
 - [ ] Page / modale « Licences » dans l'app (licence d'Unified, composants tiers, crédit IGDB), à la place de l'ouverture de `LICENSES.txt` dans l'éditeur de texte
 
@@ -358,29 +358,7 @@ Ces fichiers se trouvent dans :
 
 ## 📌 Historique des versions
 
-### `0.1.0-alpha` — Septembre 2026
-
-_Version en cours de développement._
-
-- Bibliothèque de jeux : ajout, suppression, lancement, tri alphabétique
-- Barre d'en-tête avec recherche par nom, bouton « Ajouter » et accès aux paramètres ; écran d'accueil quand la bibliothèque est vide
-- Grille adaptative de vignettes : cover en plein cadre, titre toujours visible, actions au survol, lancement au double-clic ou au clavier
-- Thème sombre bleu nuit par défaut, thème clair au choix ; la barre de titre Windows suit le thème
-- Jeux favoris épinglés en tête de grille
-- Action « Voir le dossier » depuis le menu de la vignette
-- Détection semi-automatique : scan des emplacements configurés, validation avant ajout, mémoire des refus
-- Détection du titre par manifeste Steam / GOG / Xbox, avec repli sur l'arborescence
-- Reconnaissance des jeux dans une base IGDB livrée avec l'app (identifiant de store, titre, rattachements manuels)
-- Covers des jeux : téléchargement à l'ajout, cache local, attente hors ligne
-- Extraction automatique de l'icône depuis le `.exe`
-- Enregistrement de la date de dernier lancement
-- Menu de paramètres par onglets, avec effacement des données utilisateur
-- Réduction dans la barre système et comportement configurable au lancement d'un jeu
-- Lancement au démarrage de Windows, directement dans la barre système
-- Numéro de version et commit du build affichés en bas des paramètres
-- Mémorisation de la taille, de la position et de l'état maximisé de la fenêtre
-- Raccourcis clavier limités à la fenêtre de l'application
-- Service de notifications global
+Les nouveautés de chaque version sont détaillées dans [**CHANGELOG.md**](CHANGELOG.md), repris dans les [releases GitHub](https://github.com/gojoise/Unified/releases).
 
 ---
 
