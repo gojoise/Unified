@@ -24,13 +24,13 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   },
 
   // --- Library API ---
-  /** Ouvre le dialogue de sélection d'exécutable et ajoute le jeu à la bibliothèque. */
+  /** Ouvre le dialogue de sélection d'un exécutable ou d'une ROM et ajoute le jeu à la bibliothèque. */
   addGame: () => ipcRenderer.invoke('add-game'),
   /** Supprime le jeu identifié par son chemin d'accès. */
   deleteGame: (path: string) => ipcRenderer.invoke('delete-game', path),
   /** Retourne la liste complète des jeux enregistrés. */
   loadLibrary: () => ipcRenderer.invoke('load-library'),
-  /** Lance l'exécutable du jeu via shell.openPath. */
+  /** Lance le jeu, ou l'émulateur de sa console ; le résultat dit si celui-ci manque. */
   launchGame: (path: string) => ipcRenderer.invoke('launch-game', path),
   /** Épingle ou désépingle le jeu identifié par son chemin d'accès. */
   setGameFavorite: (path: string, favorite: boolean) => ipcRenderer.invoke('set-game-favorite', path, favorite),
@@ -57,7 +57,7 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   /** Retourne l'icône d'un exécutable en data URL (vide si le .exe n'en porte pas). */
   extractExeIcon: (exePath: string) => ipcRenderer.invoke('extract-exe-icon', exePath),
   /** Ajoute en une fois les candidats validés ; retourne le nombre de jeux ajoutés. */
-  addGames: (selections: { path: string; title?: string }[]) => ipcRenderer.invoke('add-games', selections),
+  addGames: (selections: { path: string; title?: string; gameIcon?: string; source?: string }[]) => ipcRenderer.invoke('add-games', selections),
   /** S'abonne à la progression du scan ; retourne la fonction de désabonnement. */
   onScanProgress: (callback: (progress: any) => void) => {
     const listener = (_event: any, progress: any) => callback(progress)
@@ -82,6 +82,14 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   getSettingValue: (code: string) => ipcRenderer.invoke('get-setting-value', code),
   /** Retourne les dossiers de jeux probables de la machine, proposés au premier lancement. */
   suggestSearchLocations: () => ipcRenderer.invoke('suggest-search-locations'),
+  // --- Emulators API ---
+  /** Retourne chaque console prise en charge, avec son émulateur s'il est configuré. */
+  listEmulators: () => ipcRenderer.invoke('list-emulators'),
+  /** Fait choisir l'exécutable de l'émulateur d'une console ; faux si le dialogue est annulé. */
+  chooseEmulator: (platform: string) => ipcRenderer.invoke('choose-emulator', platform),
+  /** Oublie l'émulateur d'une console. */
+  removeEmulator: (platform: string) => ipcRenderer.invoke('remove-emulator', platform),
+
   /** Efface bibliothèque, paramètres et caches, puis recharge la fenêtre dans l'état d'une première installation. */
   clearUserData: () => ipcRenderer.invoke('clear-user-data'),
 })

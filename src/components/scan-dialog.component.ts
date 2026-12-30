@@ -1,4 +1,5 @@
 import { computed } from 'vue';
+import { useEmulators } from '../services/emulators.service';
 import { useScan } from '../services/scan.service';
 import {
   SCAN_SOURCE_LABELS,
@@ -41,6 +42,8 @@ export default {
       closeDialog,
     } = useScan();
 
+    const { consoleOf } = useEmulators();
+
     const progressPercent = computed(() =>
       scan.progress.total > 0
         ? (scan.progress.scanned / scan.progress.total) * 100
@@ -59,8 +62,13 @@ export default {
     const exeName = (exePath: string) =>
       exePath.split(/[\\/]/).pop() ?? exePath;
 
-    /** Chemin de l'exécutable relatif au dossier d'installation, plus lisible. */
+    /**
+     * Chemin de l'exécutable relatif au dossier d'installation, plus lisible.
+     * Une ROM n'a pas de dossier à elle : son nom de fichier est aussi ce qui
+     * distingue un ROM hack du jeu dont il a gardé le titre.
+     */
     const relativeExe = (entry: ScanEntry) => {
+      if (entry.source === 'rom') return exeName(entry.exePath);
       const suffix = entry.exePath
         .slice(entry.installDir.length)
         .replace(/^[\\/]/, '');
@@ -69,7 +77,18 @@ export default {
         : entry.exePath;
     };
 
-    const sourceOf = (entry: ScanEntry) => SCAN_SOURCE_LABELS[entry.source];
+    const folderOf = (entry: ScanEntry) =>
+      entry.source === 'rom'
+        ? entry.exePath.replace(/[\\/][^\\/]*$/, '')
+        : entry.installDir;
+
+    const sourceOf = (entry: ScanEntry) =>
+      consoleOf(entry.platform) ?? SCAN_SOURCE_LABELS[entry.source];
+
+    /** La ROM peut être ajoutée, mais pas encore lancée. */
+    const lacksEmulator = (entry: ScanEntry) =>
+      consoleOf(entry.platform)?.emulator === null;
+
     /**
      * La fiabilité affichée note l'exécutable élu par le score. Dès que
      * l'utilisateur en choisit un autre, ce jugement ne s'applique plus : c'est
@@ -88,6 +107,8 @@ export default {
       confirmLabel,
       exeName,
       relativeExe,
+      folderOf,
+      lacksEmulator,
       sourceOf,
       badgeOf,
       onCancelScan: cancelScan,

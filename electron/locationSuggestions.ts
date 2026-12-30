@@ -11,7 +11,7 @@ const execFileAsync = promisify(execFile)
 // Trois sources, toutes limitées à ce qui existe sur la machine :
 //   - Program Files et Program Files (x86) à la racine de chaque volume ;
 //   - les dossiers racine dont le nom contient « games » (Games, XboxGames,
-//     GOG Games…) ;
+//     GOG Games…), et ceux d'une collection de ROMs (ROMs, Emulation…) ;
 //   - les bibliothèques Steam déclarées dans libraryfolders.vdf, qui portent
 //     rarement « games » dans leur nom (D:\SteamLibrary).
 // Program Files est large, mais le scan ne retient que les jeux reconnus par la
@@ -19,6 +19,9 @@ const execFileAsync = promisify(execFile)
 // ---------------------------------------------------------------------------
 
 const PROGRAM_FILES_DIRS = ['Program Files', 'Program Files (x86)']
+
+/** Dossier racine consacré à l'émulation, comparé en minuscules et sans accents. */
+const EMULATION_DIR = /^(?:roms?|emulation|emulat(?:eu|o)rs?)$/
 
 /** Retourne les dossiers suggérés, sans doublon ni dossier inclus dans un autre. */
 export async function suggestSearchLocations(): Promise<string[]> {
@@ -29,7 +32,7 @@ export async function suggestSearchLocations(): Promise<string[]> {
   return dropNested([...driveDirs, ...steamLibraries])
 }
 
-/** Program Files et dossiers « *games* » à la racine de chaque volume. */
+/** Program Files, dossiers « *games* » et dossiers d'émulation à la racine de chaque volume. */
 async function collectDriveDirs(): Promise<string[]> {
   const letters = 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
   // En parallèle : un lecteur optique vide ou un lecteur réseau lent ne doit
@@ -51,7 +54,11 @@ async function listDriveDirs(root: string): Promise<string[]> {
     .filter((entry) => entry.isDirectory())
     .filter((entry) => {
       const name = entry.name.toLowerCase()
-      return programFiles.includes(name) || name.includes('games')
+      return (
+        programFiles.includes(name) ||
+        name.includes('games') ||
+        EMULATION_DIR.test(name.normalize('NFD').replace(/\p{Diacritic}/gu, ''))
+      )
     })
     .map((entry) => path.join(root, entry.name))
 }

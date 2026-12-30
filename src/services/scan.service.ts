@@ -1,5 +1,6 @@
 import { computed, reactive } from 'vue';
 import { useNotification } from './notification.service';
+import { useEmulators } from './emulators.service';
 import { useLibrary } from './library.service';
 import { dismissPaths, ignorePath } from './settings.service';
 import { revealInExplorer } from './shell.service';
@@ -86,6 +87,7 @@ export function initScan(): void {
 export function useScan() {
   const { notifySuccess, notifyError, notifyInfo } = useNotification();
   const { load } = useLibrary();
+  const { load: loadEmulators } = useEmulators();
 
   const selectedCount = computed(
     () => state.entries.filter((entry) => entry.selected).length
@@ -111,6 +113,8 @@ export function useScan() {
     state.finishedEmpty = false;
     state.progress = { scanned: 0, total: 0, found: 0, current: '' };
     state.dialogVisible = true;
+    // Pour la puce « Émulateur non configuré » des ROMs trouvées.
+    void loadEmulators();
 
     try {
       const candidates = await window.ipcRenderer.scanLocations(locations);
@@ -152,6 +156,7 @@ export function useScan() {
             path: entry.exePath,
             title: entry.title,
             gameIcon: entry.gameIcon,
+            source: entry.source,
           }))
         );
         await load();

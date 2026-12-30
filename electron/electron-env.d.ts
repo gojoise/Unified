@@ -31,12 +31,13 @@ interface IpcRendererWithCustomMethods extends import('electron').IpcRenderer {
   addGame: () => Promise<'added' | 'duplicate' | 'canceled'>;
   deleteGame: (path: string) => Promise<any>;
   loadLibrary: () => Promise<any[]>;
-  launchGame: (path: string) => Promise<void>;
+  /** Émulateur non configuré ou disparu : le jeu n'est pas lancé, sans que ce soit une erreur. */
+  launchGame: (path: string) => Promise<import('./libraryManager').LaunchResult>;
   setGameFavorite: (path: string, favorite: boolean) => Promise<void>;
   applyGameStartBehavior: () => Promise<void>;
   retryPendingCovers: () => Promise<void>;
   onLibraryChanged: (callback: () => void) => () => void;
-  addGames: (selections: { path: string; title?: string; gameIcon?: string }[]) => Promise<number>;
+  addGames: (selections: import('./libraryManager').GameSelection[]) => Promise<number>;
   scanLocations: (locations?: string[]) => Promise<import('./gameScanner').ScanCandidate[]>;
   abortScan: () => Promise<void>;
   extractExeIcon: (exePath: string) => Promise<string>;
@@ -50,5 +51,9 @@ interface IpcRendererWithCustomMethods extends import('electron').IpcRenderer {
   addSearchLocation: () => Promise<string | null>;
   getSettingValue: (code: string) => Promise<any>;
   suggestSearchLocations: () => Promise<string[]>;
+  listEmulators: () => Promise<import('./emulators').EmulatorSlot[]>;
+  /** Faux quand le dialogue est fermé sans choix. */
+  chooseEmulator: (platform: string) => Promise<boolean>;
+  removeEmulator: (platform: string) => Promise<void>;
   clearUserData: () => Promise<void>;
 }

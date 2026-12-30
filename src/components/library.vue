@@ -55,7 +55,7 @@
           ></v-list-item>
           <v-list-item
             title="Ajouter manuellement"
-            subtitle="Choisir un exécutable"
+            subtitle="Choisir un exécutable ou une ROM"
             prepend-icon="mdi-file-plus-outline"
             @click="onAddGame"
           ></v-list-item>
@@ -103,7 +103,7 @@
       v-if="loaded && library.length === 0"
       icon="mdi-gamepad-variant-outline"
       headline="Aucun jeu pour l'instant"
-      text="Lancez une recherche dans vos dossiers de jeux, ou ajoutez un exécutable à la main."
+      text="Lancez une recherche dans vos dossiers de jeux, ou ajoutez un exécutable ou une ROM à la main."
     >
       <template #actions>
         <v-btn
@@ -209,7 +209,14 @@
           :class="{ 'is-pending': isCoverPending(game) }"
           :style="fallbackStyle(game)"
         >
+          <v-icon
+            v-if="!game.gameIcon && consoleOf(game.platform)"
+            :color="consoleOf(game.platform).color"
+            size="64"
+            >{{ consoleOf(game.platform).icon }}</v-icon
+          >
           <v-img
+            v-else
             :src="game.gameIcon || '/assets/default-cover.jpg'"
             width="64"
             height="64"

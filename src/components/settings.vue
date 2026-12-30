@@ -17,6 +17,11 @@
       <v-tabs v-model="tab" color="primary" direction="vertical">
         <v-tab prepend-icon="mdi-cog" text="Général" value="option-1"></v-tab>
         <v-tab
+          prepend-icon="mdi-gamepad-square"
+          text="Émulateurs"
+          value="emulators"
+        ></v-tab>
+        <v-tab
           prepend-icon="mdi-palette"
           text="Apparence"
           value="option-2"
@@ -118,8 +123,8 @@
                   >
                     <v-icon size="18" class="mr-2">mdi-cancel</v-icon>
                     <span
-                      >{{ settings.ignoredPaths.length }} dossier(s) exclu(s)
-                      définitivement</span
+                      >{{ settings.ignoredPaths.length }} jeu(x) ou dossier(s)
+                      exclu(s) définitivement</span
                     >
                     <v-btn
                       size="small"
@@ -143,6 +148,17 @@
                   ></v-switch>
                 </v-col>
               </v-row>
+            </v-card-text>
+          </v-card>
+        </v-tabs-window-item>
+
+        <!-- ── Émulateurs ── -->
+        <v-tabs-window-item value="emulators">
+          <v-card flat>
+            <v-card-title class="text-h5">Émulateurs</v-card-title>
+            <v-divider></v-divider>
+            <v-card-text>
+              <emulators class="ml-4" />
             </v-card-text>
           </v-card>
         </v-tabs-window-item>
@@ -250,7 +266,10 @@
         Seront supprimés :
         <ul class="ml-6 my-2">
           <li>la bibliothèque : jeux ajoutés, favoris, dates de lancement</li>
-          <li>les paramètres et les emplacements de recherche</li>
+          <li>
+            les paramètres, les emplacements de recherche et les émulateurs
+            configurés
+          </li>
           <li>les jeux écartés et les dossiers exclus des recherches</li>
           <li>la taille et la position de la fenêtre</li>
           <li>les images de jeux téléchargées</li>
@@ -277,10 +296,11 @@
 
 <script lang="ts">
   import Settings from './settings.component.ts';
+  import Emulators from './emulators.vue';
   import SearchLocations from './search-locations.vue';
 
   export default {
-    components: { SearchLocations },
+    components: { Emulators, SearchLocations },
     setup: Settings.setup,
   };
 </script>

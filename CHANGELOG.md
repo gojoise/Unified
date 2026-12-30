@@ -12,10 +12,20 @@ date à la sortie de la version.
 
 ### Ajouts
 
+- Jeux **Nintendo DS** (`.nds`) et **Nintendo 3DS** (`.3ds`, `.cci`) : les ROMs de vos emplacements de recherche sont proposées à côté des jeux PC, avec leur vrai titre, leur cover et l'icône du jeu. Comme pour les jeux PC, seuls les jeux connus d'IGDB sont proposés ; les homebrews et ROM hacks restent ajoutables à la main
+- Nouvel onglet de paramètres « Émulateurs » : choisissez l'émulateur de chaque console (DeSmuME, melonDS, Citra, Azahar…), il lance ensuite toutes les ROMs de cette console
+- Lancer une ROM sans émulateur configuré affiche un message d'erreur qui précise la console concernée
+- L'ajout manuel accepte aussi une ROM
+- Quand un jeu est livré avec son lanceur (`Launcher.exe`, `Fallout4Launcher.exe`…), la recherche propose ce lanceur en premier ; l'exécutable du jeu reste sélectionnable
+- Premier lancement : les dossiers « ROMs », « Emulation » et « Émulateurs » à la racine d'un disque sont présélectionnés
 - Unified est distribué sous licence MIT ; l'installeur affiche le contrat de licence avant l'installation
 - Licences des composants tiers (Vue, Vuetify, Material Design Icons…) regroupées dans `LICENSES.txt`, généré à chaque build et ouvert depuis le pied des paramètres
 - Crédit IGDB en pied des paramètres, comme le demandent ses conditions d'utilisation
 - Les liens externes de l'application s'ouvrent dans le navigateur par défaut
+
+### Corrections
+
+- Lancer un jeu PC dont l'exécutable a disparu affiche maintenant une erreur, au lieu de passer pour un lancement réussi
 
 ---
 

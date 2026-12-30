@@ -2,13 +2,27 @@ import fs from "fs";
 import { dialog, app } from "electron";
 import { shell } from "electron";
 import path from "path";
-import { recognizeGame, type StoreRef } from "./gameDb/gameDatabase";
+import { recognizeGame, recognizeRom, type GameMatch, type Store, type StoreRef } from "./gameDb/gameDatabase";
 import { coverUrlsFor, deleteCover, downloadCover } from "./covers";
+import { launchRom } from "./emulation/launch";
+import { CONSOLE_PLATFORMS, consoleOfFile, findConsole, type ConsolePlatform, type GamePlatform } from "./emulation/platforms";
+import { detectRom } from "./emulation/romDetection";
+import { getEmulator } from "./emulators";
+import type { ScanSource } from "./gameScanner";
+import { normalizeTitle } from "./titles";
+
+/** Magasin d'un jeu PC. 'xbox' n'en est pas un : IGDB y range l'ancien Xbox Marketplace. */
+export type GameStore = Exclude<Store, 'xbox'> | 'ubisoft' | 'ea';
 
 /** Entrée persistée dans user-library.json. */
 export interface GameEntry {
     title: string;
+    /** Identité du jeu : chemin de son exécutable, ou de sa ROM. */
     path: string;
+    /** 'pc', ou la console émulée qui fait tourner la ROM. */
+    platform: GamePlatform;
+    /** Magasin d'un jeu PC — absent pour une installation à la main (CD, archive). */
+    store?: GameStore;
     gameIcon: string;
     lastLaunched: string | null;
     /** Épinglé : le jeu est placé en tête de la grille. */
@@ -29,12 +43,29 @@ const libraryPath = path.join(userDataPath, "user-library.json");
  */
 export function loadLibrary(): GameEntry[] {
     if (fs.existsSync(libraryPath)) {
-        return JSON.parse(fs.readFileSync(libraryPath, "utf-8"));
+        return migrateLibrary(JSON.parse(fs.readFileSync(libraryPath, "utf-8")));
     } else {
         fs.writeFileSync(libraryPath, JSON.stringify([], null, 2), "utf-8");
     }
     return [];
 };
+
+/**
+ * Complète les entrées antérieures à la 0.2.0, qui n'ont ni plateforme ni
+ * magasin : c'étaient toutes des jeux PC. Réécrit le fichier une seule fois.
+ */
+function migrateLibrary(library: GameEntry[]): GameEntry[] {
+    const outdated = library.filter((game) => !game.platform);
+    if (outdated.length === 0) return library;
+
+    for (const game of outdated) {
+        game.platform = 'pc';
+        const store = detectStore(game.path);
+        if (store) game.store = store;
+    }
+    saveLibrary(library);
+    return library;
+}
 
 function saveLibrary(library: GameEntry[]): void {
     fs.writeFileSync(libraryPath, JSON.stringify(library, null, 2), "utf-8");
@@ -51,6 +82,68 @@ export function extractExeIcon(exePath: string): Promise<string> {
         .catch(() => '');
 }
 
+/** Ce que le dialogue de scan sait déjà d'un jeu, titre éventuellement corrigé. */
+export interface GameSelection {
+    path: string;
+    title?: string;
+    gameIcon?: string;
+    source?: ScanSource;
+}
+
+/** Magasin correspondant à la source d'un candidat ; un simple dossier n'en a pas. */
+const STORE_BY_SOURCE: Partial<Record<ScanSource, GameStore>> = {
+    steam: 'steam',
+    gog: 'gog',
+    xbox: 'microsoft',
+};
+
+/** Construit l'entrée d'un jeu PC ou d'une ROM, selon l'extension du fichier. */
+export function createGameEntry(selection: GameSelection): Promise<GameEntry> {
+    const platform = consoleOfFile(selection.path);
+    return platform ? createRomEntry(selection, platform) : createPcEntry(selection);
+}
+
+/**
+ * Construit l'entrée d'une ROM. L'émulateur n'est pas nécessaire : titre et
+ * icône se lisent dans le fichier. Rejette si ce n'est pas une ROM de la console.
+ */
+async function createRomEntry(
+    { path: romPath, title: forcedTitle }: GameSelection,
+    platform: ConsolePlatform,
+): Promise<GameEntry> {
+    const rom = await detectRom(romPath, platform);
+    if (!rom) throw new Error(`Ce fichier n'est pas une ROM ${platform.label} : ${romPath}`);
+
+    // Comme pour un jeu PC, seul un titre corrigé est cherché de nouveau.
+    const editedTitle = forcedTitle?.trim();
+    const match =
+        editedTitle && editedTitle !== rom.title
+            ? recognizeRom([editedTitle], platform.igdbPlatformIds)
+            : rom.match;
+
+    return {
+        title: match?.title ?? (editedTitle || rom.title),
+        path: romPath,
+        platform: platform.code,
+        gameIcon: rom.icon,
+        lastLaunched: null,
+        favorite: false,
+        ...recognitionFields(match, match?.steamAppId),
+    };
+}
+
+/** Champs issus de la fiche IGDB : son id, et la cover à télécharger. */
+function recognitionFields(
+    match: GameMatch | null,
+    steamAppId: string | null | undefined,
+): Pick<GameEntry, 'igdbId' | 'coverUrls'> {
+    const coverUrls = coverUrlsFor(steamAppId, match?.coverImageId);
+    return {
+        ...(match && { igdbId: match.igdbId }),
+        ...(coverUrls.length > 0 && { coverUrls }),
+    };
+}
+
 /**
  * Construit une entrée de bibliothèque à partir d'un chemin d'exécutable.
  * Commun à l'ajout manuel et au scan semi-automatique : extraction de l'icône
@@ -58,10 +151,8 @@ export function extractExeIcon(exePath: string): Promise<string> {
  * dont le titre l'emporte sur celui détecté. La cover n'est que planifiée :
  * l'ajout n'attend pas le réseau (voir downloadPendingCovers).
  */
-export async function createGameEntry(
-    exePath: string,
-    forcedTitle?: string,
-    forcedIcon?: string,
+async function createPcEntry(
+    { path: exePath, title: forcedTitle, gameIcon: forcedIcon, source }: GameSelection,
 ): Promise<GameEntry> {
     // Les jeux Xbox n'embarquent pas leur icône dans le .exe : le scan la fournit.
     const gameIcon = forcedIcon || (await extractExeIcon(exePath));
@@ -79,40 +170,49 @@ export async function createGameEntry(
             : detected;
     // L'appid du manifeste prime : un jeu Steam absent de la base a quand même sa cover.
     const steamAppId = storeRef?.store === "steam" ? storeRef.uid : match?.steamAppId;
-    const coverUrls = coverUrlsFor(steamAppId, match?.coverImageId);
+    // Un dossier de jeu donné comme emplacement arrive en source 'folder', même
+    // s'il porte le manifeste d'un magasin.
+    const store = (source && STORE_BY_SOURCE[source]) ?? detectStore(exePath);
 
     return {
         title: match?.title ?? (editedTitle || detectedTitle),
         path: exePath,
+        platform: 'pc',
+        ...(store && { store }),
         gameIcon,
         lastLaunched: null as string | null,
         favorite: false,
-        ...(match && { igdbId: match.igdbId }),
-        ...(coverUrls.length > 0 && { coverUrls }),
+        ...recognitionFields(match, steamAppId),
     };
 }
 
-/**
- * Ouvre un dialogue de sélection de fichier exécutable, extrait l'icône du .exe
- * sous forme de data URL, et ajoute le jeu à la bibliothèque s'il n'y est pas déjà.
- */
+/** Extensions acceptées par l'ajout manuel, sans leur point. */
+const EXE_EXTENSIONS = ['exe', 'app', 'sh'];
+const ROM_EXTENSIONS = CONSOLE_PLATFORMS.flatMap(({ extensions }) => extensions.map((extension) => extension.slice(1)));
+
 /**
  * Issue d'un ajout manuel. Le renderer en a besoin pour ne pas annoncer un
  * ajout qui n'a pas eu lieu : une annulation du dialogue n'est pas une erreur.
  */
 export type AddGameResult = 'added' | 'duplicate' | 'canceled';
 
+/**
+ * Ouvre un dialogue de sélection de fichier (exécutable ou ROM) et ajoute le jeu
+ * à la bibliothèque s'il n'y est pas déjà.
+ */
 export function addGame(): Promise<AddGameResult> {
     return dialog.showOpenDialog({
-        title: 'Sélectionner le fichier exécutable du jeu',
+        title: 'Sélectionner le jeu (exécutable ou ROM)',
         filters: [
-            { name: 'Fichiers exécutables', extensions: ['exe', 'app', 'sh'] },
+            { name: 'Jeux', extensions: [...EXE_EXTENSIONS, ...ROM_EXTENSIONS] },
+            { name: 'Fichiers exécutables', extensions: EXE_EXTENSIONS },
+            { name: 'ROMs', extensions: ROM_EXTENSIONS },
         ],
         properties: ['openFile'],
     }).then((value): Promise<AddGameResult> | AddGameResult => {
         if (value.canceled || value.filePaths.length === 0) return 'canceled';
 
-        return createGameEntry(value.filePaths[0]).then((extractedGame) => {
+        return createGameEntry({ path: value.filePaths[0] }).then((extractedGame) => {
             const lib = loadLibrary();
             if (!addGameIfUnique(lib, extractedGame)) return 'duplicate';
             saveLibrary(lib);
@@ -126,12 +226,12 @@ export function addGame(): Promise<AddGameResult> {
  * Retourne le nombre d'entrées réellement ajoutées (les doublons sont ignorés).
  */
 export async function addGames(
-    selections: { path: string; title?: string; gameIcon?: string }[],
+    selections: GameSelection[],
 ): Promise<number> {
     const entries: GameEntry[] = [];
     for (const selection of selections) {
         try {
-            entries.push(await createGameEntry(selection.path, selection.title, selection.gameIcon));
+            entries.push(await createGameEntry(selection));
         } catch (error) {
             console.error('addGames : entrée ignorée', selection.path, error);
         }
@@ -232,17 +332,42 @@ export function setGameFavorite(gamePath: string, favorite: boolean): void {
 }
 
 /**
- * Lance l'exécutable du jeu et met à jour lastLaunched dans la bibliothèque.
+ * Issue d'un lancement. Les deux cas d'émulateur ne sont pas des erreurs comme
+ * les autres : l'utilisateur les corrige lui-même dans l'onglet Émulateurs, et
+ * la notification nomme la console concernée.
  */
-export function launchGame(exePath: string): Promise<void> {
-    return shell.openPath(exePath).then(() => {
-        const lib = loadLibrary();
-        const game = lib.find(g => g.path === exePath);
-        if (game) {
-            game.lastLaunched = new Date().toISOString();
-            saveLibrary(lib);
-        }
-    });
+export type LaunchResult =
+    | { status: 'launched' }
+    | { status: 'emulator-unset' | 'emulator-missing'; console: string };
+
+/**
+ * Lance le jeu — son exécutable, ou l'émulateur de sa console — et met à jour
+ * lastLaunched dans la bibliothèque.
+ */
+export async function launchGame(gamePath: string): Promise<LaunchResult> {
+    const platform = loadLibrary().find((game) => game.path === gamePath)?.platform;
+    const target = platform && findConsole(platform);
+
+    if (target) {
+        const emulator = getEmulator(target.code);
+        if (!emulator) return { status: 'emulator-unset', console: target.label };
+        if (!fs.existsSync(emulator.path)) return { status: 'emulator-missing', console: target.label };
+        // Sans ce contrôle, l'émulateur s'ouvrirait sur une fenêtre vide.
+        if (!fs.existsSync(gamePath)) throw new Error(`ROM introuvable : ${gamePath}`);
+        await launchRom(emulator.path, emulator.args, gamePath);
+    } else {
+        // openPath ne rejette pas : il retourne le message d'erreur.
+        const error = await shell.openPath(gamePath);
+        if (error) throw new Error(error);
+    }
+
+    const lib = loadLibrary();
+    const game = lib.find((entry) => entry.path === gamePath);
+    if (game) {
+        game.lastLaunched = new Date().toISOString();
+        saveLibrary(lib);
+    }
+    return { status: 'launched' };
 }
 
 /**
@@ -287,6 +412,16 @@ export function detectStoreRef(exePath: string): StoreRef | null {
     if (storeId) return { store: 'microsoft', uid: storeId };
 
     return null;
+}
+
+/**
+ * Magasin d'où vient le jeu, d'après ses manifestes. Un package Xbox peut ne pas
+ * déclarer d'identifiant : la présence de son manifeste suffit.
+ */
+function detectStore(exePath: string): GameStore | undefined {
+    const store = detectStoreRef(exePath)?.store;
+    if (store && store !== 'xbox') return store;
+    return findXboxManifestDir(path.dirname(exePath)) ? 'microsoft' : undefined;
 }
 
 /** Manifestes d'un package Xbox / Microsoft Store, du plus au moins fiable. */
@@ -479,39 +614,4 @@ function getFolderTitle(exePath: string): string | null {
     if (CONTAINER_DIRS.has(canonicalizeDirName(parts[parentIndex]))) return null;
 
     return normalizeTitle(parts[parentIndex]) || null;
-}
-
-/**
- * Motifs de numéro de version, appliqués AVANT que les séparateurs ne deviennent
- * des espaces : « v1.2.3 » n'est plus reconnaissable une fois les points effacés.
- *
- * Aucun de ces motifs ne touche un nombre isolé : « Fallout 4 », « Portal 2 » ou
- * « Cyberpunk 2077 » portent un numéro qui fait partie du titre.
- */
-// \b ne convient pas ici : l'underscore est un caractère de mot, donc « Jeu_v1.05 »
-// n'offre aucune frontière avant le « v ». On délimite explicitement sur
-// « ni lettre ni chiffre ».
-const VERSION_PATTERNS = [
-    /(?<![a-z0-9])v\d+(?:[._]\d+)*(?![a-z0-9])/gi,              // v1, v1.2, v1_05
-    /(?<![a-z0-9])\d+(?:[._]\d+)+(?![a-z0-9])/gi,               // 1.2, 1.0.5 — deux groupes minimum
-    /(?<![a-z0-9])build[\s._-]*\d+(?:[._]\d+)*(?![a-z0-9])/gi,  // build 12345, build.2.7
-];
-
-/**
- * Normalise un nom brut en titre lisible : retire le numéro de version, remplace
- * les séparateurs (. _) par des espaces et nettoie ce que le retrait a laissé
- * derrière lui (parenthèses vides, tiret ou espace en fin de chaîne).
- */
-export function normalizeTitle(raw: string): string {
-    const withoutVersion = VERSION_PATTERNS.reduce(
-        (value, pattern) => value.replace(pattern, ' '),
-        raw,
-    );
-
-    return withoutVersion
-        .replace(/[._]/g, ' ')
-        .replace(/\(\s*\)|\[\s*\]|\{\s*\}/g, '')   // délimiteurs vidés par le retrait
-        .replace(/\s+/g, ' ')
-        .replace(/[\s\-–—]+$/, '')                   // séparateur resté en fin de titre
-        .trim();
 }

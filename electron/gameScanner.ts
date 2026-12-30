@@ -1,6 +1,10 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { recognizeGame } from './gameDb/gameDatabase'
+import type { ConsolePlatform, GamePlatform } from './emulation/platforms'
+import { detectRom } from './emulation/romDetection'
+import { collectRoms } from './emulation/romScanner'
+import type { RomFile } from './emulation/romScanner'
+import { recognizeGame, type GameMatch } from './gameDb/gameDatabase'
 import {
   canonicalizeDirName,
   detectStoreRef,
@@ -9,10 +13,11 @@ import {
   findXboxManifestDir,
   isTechnicalDir,
   loadLibrary,
-  normalizeTitle,
   readXboxDisplayName,
 } from './libraryManager'
+import { isInside, normalizeKey, SKIP_DIRS } from './scanPaths'
 import { getSettingValue } from './settings'
+import { normalizeTitle } from './titles'
 
 // ---------------------------------------------------------------------------
 // Détection semi-automatique — parcourt les emplacements de recherche et
@@ -23,17 +28,26 @@ import { getSettingValue } from './settings'
 //       les manifestes, aucune heuristique n'est nécessaire pour savoir « est-ce un jeu ».
 //   B — dossier générique : chaque sous-dossier direct est un jeu candidat, et
 //       son exécutable principal est choisi par score (voir scoreExecutable).
+//
+// Les ROMs des consoles émulées sont cherchées dans les mêmes emplacements, mais
+// fichier par fichier (voir emulation/romScanner.ts).
 // ---------------------------------------------------------------------------
 
-export type ScanSource = 'steam' | 'gog' | 'xbox' | 'folder'
+export type ScanSource = 'steam' | 'gog' | 'xbox' | 'folder' | 'rom'
 export type ScanConfidence = 'high' | 'medium' | 'low'
 
 export interface ScanCandidate {
   /** Titre reconnu dans la base IGDB, éditable par l'utilisateur avant l'ajout. */
   title: string
-  /** Exécutable retenu par le score. */
+  /** 'pc', ou la console d'une ROM. */
+  platform: GamePlatform
+  /** Exécutable retenu par le score, ou fichier de la ROM. */
   exePath: string
-  /** Dossier d'installation du jeu — sert à la déduplication et aux chemins ignorés. */
+  /**
+   * Dossier d'installation du jeu — sert à la déduplication et aux chemins ignorés.
+   * Pour une ROM, c'est la ROM elle-même : son dossier en contient d'autres, qu'un
+   * refus ne doit pas écarter avec elle.
+   */
   installDir: string
   gameIcon: string
   /**
@@ -59,15 +73,6 @@ const MAX_EXE_DEPTH = 4
 /** Garde-fou : un dossier de jeu ne devrait jamais contenir autant d'exécutables. */
 const MAX_EXE_PER_GAME = 60
 
-/** Dossiers jamais explorés : ils ne contiennent pas l'exécutable du jeu. */
-const SKIP_DIRS = new Set([
-  '_commonredist', 'commonredist', 'redist', 'redists', 'redistributable',
-  'redistributables', 'directx', 'dotnet', 'dotnetfx', 'vcredist', 'support',
-  'tools', 'toolkit', 'editor', 'sdk', 'docs', 'doc', 'manual', 'save', 'saves',
-  'savegames', 'screenshots', 'mods', 'logs', 'cache', 'temp', 'installers',
-  'node_modules', '$recycle.bin', 'system volume information', 'windowsapps',
-])
-
 /** Exécutables qui ne sont jamais le jeu lui-même. */
 const EXE_BLACKLIST = [
   /^unins/i, /setup/i, /^install/i, /uninstall/i, /crash(report|handler|pad)/i,
@@ -81,8 +86,17 @@ const EXE_BLACKLIST = [
 /** Entrées Steam qui ne sont pas des jeux. */
 const STEAM_NON_GAMES = /redistributable|steamworks|proton|steam linux runtime|steamvr/i
 
-/** Mots qui trahissent un lanceur plutôt que le binaire du jeu. */
-const LAUNCHER_HINT = /launch|start|play|boot/i
+/**
+ * Lanceur livré avec le jeu : proposé en premier, devant le binaire du jeu. En fin
+ * de nom seulement, pour écarter « prismlauncher_updater ».
+ */
+const GAME_LAUNCHER = /launcher[ _-]?(x?(64|86|32))?$/i
+
+/** « Launchers » qui ne lancent pas le jeu : ceux des boutiques, des serveurs et des mises à niveau. */
+const FOREIGN_LAUNCHER = /^(epic ?games|ubisoft|uplay|rockstar|origin|ea ?(app|desktop)|bethesda|battle\.?net|gog ?galaxy)|server|upgrade/i
+
+/** Mots trop ambigus pour désigner le jeu ou son lanceur. */
+const HELPER_HINT = /launch|start|play|boot/i
 
 /** Positionné par abortScan() pour interrompre le parcours en cours. */
 let aborted = false
@@ -111,36 +125,47 @@ export async function scanLocations(
     : ((getSettingValue('searchLocations') as string[]) ?? [])
   const roots = dedupeRoots(configured)
 
-  // 1. Recensement des dossiers de jeu — rapide, et donne le total pour la progression.
+  // 1. Recensement des dossiers de jeu et des ROMs — rapide, et donne le total pour la progression.
   const gameDirs: GameDir[] = []
+  const roms: RomFile[] = []
   for (const root of roots) {
     if (aborted) break
     gameDirs.push(...(await collectGameDirs(root)))
+    roms.push(...(await collectRoms(root, () => aborted)))
   }
 
   // 2. Filtres de déduplication, avant le travail coûteux (parcours + icônes).
   // Deux mémoires distinctes, réinitialisables séparément depuis les paramètres :
   //   ignoredPaths   — « Ne plus proposer », choix explicite sur un dossier
   //   dismissedPaths — candidats laissés décochés lors d'une recherche précédente
-  const skipped = new Set([
-    ...((getSettingValue('ignoredPaths') as string[]) ?? []),
-    ...((getSettingValue('dismissedPaths') as string[]) ?? []),
-  ].map(normalizeKey))
+  const ignored = (getSettingValue('ignoredPaths') as string[]) ?? []
+  const dismissed = (getSettingValue('dismissedPaths') as string[]) ?? []
+  const skipped = new Set([...ignored, ...dismissed].map(normalizeKey))
   const library = loadLibrary()
   const libraryExes = new Set(library.map((game) => normalizeKey(game.path)))
+  const pcGames = library.filter((game) => game.platform === 'pc')
   const seenDirs = new Set<string>()
 
   const pending = gameDirs.filter((gameDir) => {
     const key = normalizeKey(gameDir.dir)
     if (seenDirs.has(key) || skipped.has(key)) return false
     // Un jeu déjà en bibliothèque couvre tout son dossier d'installation :
-    // inutile de reproposer un autre exécutable du même jeu.
-    if (library.some((game) => isInside(game.path, gameDir.dir))) return false
+    // inutile de reproposer un autre exécutable du même jeu. Les ROMs ne
+    // comptent pas : elles peuvent voisiner avec un jeu PC sans rapport.
+    if (pcGames.some((game) => isInside(game.path, gameDir.dir))) return false
     seenDirs.add(key)
     return true
   })
+  const pendingRoms = roms.filter((rom) => {
+    const key = normalizeKey(rom.path)
+    if (skipped.has(key) || libraryExes.has(key)) return false
+    // Un dossier exclu l'est avec ses ROMs ; un jeu PC seulement décoché, lui, ne
+    // masque pas celles qui l'entourent.
+    return !ignored.some((dir) => isInside(rom.path, dir))
+  })
+  const total = pending.length + pendingRoms.length
 
-  // 3. Choix de l'exécutable et construction des candidats.
+  // 3. Construction des candidats : choix de l'exécutable, puis lecture des ROMs.
   const candidates: ScanCandidate[] = []
   let scanned = 0
 
@@ -148,7 +173,7 @@ export async function scanLocations(
     if (aborted) break
     onProgress?.({
       scanned,
-      total: pending.length,
+      total,
       found: candidates.length,
       current: path.basename(gameDir.dir),
     })
@@ -164,11 +189,65 @@ export async function scanLocations(
     scanned++
   }
 
-  onProgress?.({ scanned, total: pending.length, found: candidates.length, current: '' })
+  for (const rom of pendingRoms) {
+    if (aborted) break
+    onProgress?.({
+      scanned,
+      total,
+      found: candidates.length,
+      current: path.basename(rom.path),
+    })
+
+    try {
+      const candidate = await buildRomCandidate(rom.path, rom.platform)
+      if (candidate) candidates.push(candidate)
+    } catch (error) {
+      console.error('scanLocations : ROM ignorée', rom.path, error)
+    }
+    scanned++
+  }
+
+  onProgress?.({ scanned, total, found: candidates.length, current: '' })
 
   return candidates.sort((a, b) =>
     a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }),
   )
+}
+
+// ---------------------------------------------------------------------------
+// ROMs
+// ---------------------------------------------------------------------------
+
+/** Construit le candidat d'une ROM, ou null si ce n'en est pas une ou qu'IGDB l'ignore. */
+async function buildRomCandidate(
+  romPath: string,
+  platform: ConsolePlatform,
+): Promise<ScanCandidate | null> {
+  const rom = await detectRom(romPath, platform)
+  // Même règle que pour un dossier PC : une ROM valide peut être un logiciel
+  // (lecteur multimédia, organiseur). Les ROM hacks écartés avec restent
+  // ajoutables à la main.
+  if (!rom?.match) return null
+
+  return {
+    title: rom.title,
+    platform: platform.code,
+    exePath: romPath,
+    installDir: romPath,
+    gameIcon: rom.icon,
+    iconFromManifest: true,
+    source: 'rom',
+    confidence: romConfidenceOf(rom.match),
+    alternatives: [],
+  }
+}
+
+/**
+ * La ROM est lisible et connue d'IGDB : seul son titre peut être faux, quand la
+ * recherche a été approchée.
+ */
+function romConfidenceOf(match: GameMatch): ScanConfidence {
+  return match.source !== 'search' ? 'high' : 'medium'
 }
 
 // ---------------------------------------------------------------------------
@@ -415,6 +494,7 @@ async function buildCandidate(gameDir: GameDir): Promise<ScanCandidate | null> {
 
   return {
     title: match.title,
+    platform: 'pc',
     exePath: picked.exePath,
     installDir: gameDir.dir,
     gameIcon: manifestIcon ?? (await extractExeIcon(picked.exePath)),
@@ -432,7 +512,7 @@ async function buildCandidate(gameDir: GameDir): Promise<ScanCandidate | null> {
 interface PickedExecutable {
   exePath: string
   alternatives: string[]
-  /** L'exécutable porte le nom de son dossier ou celui déclaré par un manifeste. */
+  /** L'exécutable porte le nom de son dossier ou d'un manifeste, ou c'est le lanceur du jeu. */
   nameMatched: boolean
   /** Il est à la racine du jeu ou dans un dossier technique — une place attendue. */
   wellPlaced: boolean
@@ -461,13 +541,17 @@ async function pickExecutable(gameDir: GameDir): Promise<PickedExecutable | null
     .filter((value): value is string => Boolean(value))
     .map(initialsOf)
 
+  const exeRoot = commonDir(executables.map((executable) => executable.path))
+
   const scored = []
   for (const executable of executables) {
     const baseName = path.basename(executable.path, path.extname(executable.path))
     if (EXE_BLACKLIST.some((pattern) => pattern.test(baseName))) continue
     scored.push({
       exePath: executable.path,
-      ...(await scoreExecutable(executable.path, baseName, gameDir.dir, dirKey, nameKey, acronyms)),
+      ...(await scoreExecutable(
+        executable.path, baseName, gameDir.dir, exeRoot, dirKey, nameKey, acronyms,
+      )),
     })
   }
   if (scored.length === 0) return null
@@ -480,6 +564,9 @@ async function pickExecutable(gameDir: GameDir): Promise<PickedExecutable | null
     wellPlaced: scored[0].wellPlaced,
   }
 }
+
+/** Dépasse le meilleur score possible d'un autre binaire (150) : le lanceur passe toujours devant. */
+const LAUNCHER_BONUS = 150
 
 /** Pénalité par dossier traversé qui n'a rien de technique. */
 const BURIED_PENALTY = 5
@@ -514,8 +601,8 @@ function acronymMatches(exeKey: string, initials: string): boolean {
 }
 
 /**
- * Score d'un exécutable : correspondance du nom (littérale ou par sigle) d'abord,
- * position ensuite, taille en départage.
+ * Score d'un exécutable : lanceur du jeu d'abord, puis correspondance du nom
+ * (littérale ou par sigle), position ensuite, taille en départage.
  *
  * Deux choix de calibration protègent les jeux installés depuis un CD/DVD, qui
  * ne portent ni manifeste, ni nom de binaire calqué sur le dossier, ni plusieurs
@@ -532,6 +619,7 @@ async function scoreExecutable(
   exePath: string,
   baseName: string,
   gameDirPath: string,
+  exeRoot: string,
   dirKey: string,
   nameKey: string | null,
   acronyms: string[],
@@ -554,10 +642,21 @@ async function scoreExecutable(
   else if (wellPlaced) score += 15
 
   score += await sizeBonus(exePath)
-  if (LAUNCHER_HINT.test(baseName)) score -= 15
+  // Sous un dossier non technique (« ModTool\bin »), c'est le lanceur d'un outil
+  // annexe : l'élire donnerait au jeu le titre de l'outil, inconnu d'IGDB. Compté
+  // depuis exeRoot : dans « Éditeur\Studio\Jeu », ces dossiers-là sont ceux du jeu.
+  const besideGame = pathSegments(exeRoot, exePath).every(isTechnicalDir)
+  const isGameLauncher =
+    besideGame && GAME_LAUNCHER.test(baseName) && !FOREIGN_LAUNCHER.test(baseName)
+  if (isGameLauncher) {
+    score += LAUNCHER_BONUS
+  } else if (HELPER_HINT.test(baseName)) {
+    score -= 15
+  }
   score -= segments.filter((segment) => !isTechnicalDir(segment)).length * BURIED_PENALTY
 
-  return { score, nameMatched: directMatch || acronymMatch, wellPlaced }
+  // « Launcher.exe » ne porte pas le nom du jeu, mais c'est le choix voulu : rien à vérifier.
+  return { score, nameMatched: directMatch || acronymMatch || isGameLauncher, wellPlaced }
 }
 
 /**
@@ -573,6 +672,15 @@ async function sizeBonus(exePath: string): Promise<number> {
     // Fichier illisible : pas de bonus, mais le candidat reste dans la liste.
     return 0
   }
+}
+
+/** Dossier le plus profond qui contient tous les exécutables donnés. */
+function commonDir(exePaths: string[]): string {
+  let dir = path.dirname(exePaths[0])
+  while (path.dirname(dir) !== dir && !exePaths.every((exePath) => isInside(exePath, dir))) {
+    dir = path.dirname(dir)
+  }
+  return dir
 }
 
 /** Dossiers traversés entre la racine du jeu et l'exécutable. */
@@ -696,17 +804,6 @@ async function listFiles(dir: string): Promise<string[]> {
   } catch {
     return []
   }
-}
-
-/** Clé de comparaison de chemins, insensible à la casse et au séparateur final. */
-function normalizeKey(target: string): string {
-  return path.resolve(target).toLowerCase().replace(/[\\/]+$/, '')
-}
-
-/** Vrai si `target` se trouve dans `dir` (ou est `dir` lui-même). */
-function isInside(target: string, dir: string): boolean {
-  const relative = path.relative(normalizeKey(dir), normalizeKey(target))
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))
 }
 
 /**

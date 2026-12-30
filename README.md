@@ -69,7 +69,7 @@
 | --- | --- |
 | Visualisation | Grille de covers qui s'adapte à la largeur de la fenêtre, sous une barre d'en-tête qui reste visible au défilement |
 | Recherche | Filtre par nom dans la barre d'en-tête, insensible à la casse et aux accents (« pokemon » trouve « Pokémon ») |
-| Ajout / suppression | Bouton « Ajouter » de la barre d'en-tête (recherche dans les dossiers ou sélection d'un `.exe`), avec dialogue de confirmation optionnel à la suppression |
+| Ajout / suppression | Bouton « Ajouter » de la barre d'en-tête (recherche dans les dossiers ou sélection d'un `.exe` ou d'une ROM), avec dialogue de confirmation optionnel à la suppression |
 | Écran d'accueil | Bibliothèque vide : les deux moyens de la remplir mis en avant |
 | Reconnaissance du jeu | Titre officiel retrouvé dans la base IGDB livrée avec l'app : par identifiant Steam / GOG / Xbox, sinon par le titre détecté (suffixes d'édition, de région ou de langue conservés à l'affichage). Les lanceurs (Minecraft Launcher, Prism Launcher…) et les mods installés à part sont rattachés au jeu qu'ils lancent |
 | Lancement | Bouton « Jouer » révélé au survol de la vignette, double-clic sur la vignette, ou `Entrée` après l'avoir atteinte au clavier (`Tab`) |
@@ -78,6 +78,7 @@
 | Tri alphabétique | Bibliothèque ordonnée par nom, favoris d'abord |
 | Covers | Jaquette téléchargée à l'ajout et gardée en cache. Celle de Steam est préférée, même pour un jeu installé ailleurs, pour qu'un même jeu ait toujours la même image ; sinon celle d'IGDB. Affichée en entier, sans rognage, sur un fond flou tiré de la cover. Hors ligne, elle reste en attente — un reflet animé le signale sur la vignette — et arrive au retour du réseau |
 | Icône automatique | Icône extraite du `.exe`, affichée sur un fond teinté quand le jeu n'a pas de cover |
+| Émulation | ROMs **Nintendo DS** et **Nintendo 3DS** rangées et lancées comme les autres jeux, avec l'émulateur choisi pour leur console. Sans émulateur configuré, un message d'erreur précise la console concernée |
 | Dernier lancement | Date du dernier démarrage enregistrée par jeu |
 | Voir le dossier | Ouverture de l'explorateur sur l'exécutable, depuis le menu ⋮ de la vignette |
 
@@ -85,11 +86,12 @@
 
 | Fonctionnalité | Description |
 | --- | --- |
-| Ajout manuel | Sélection directe d'un `.exe` |
+| Ajout manuel | Sélection directe d'un `.exe` ou d'une ROM |
 | Détection semi-auto | Recherche dans les emplacements configurés, avec validation avant ajout. Seuls les jeux reconnus dans la base IGDB sont proposés ; les autres restent ajoutables à la main |
 | Sources reconnues | Manifestes **Steam** (`appmanifest_*.acf`), **GOG** (`goggame-*.info`) et **Xbox / Microsoft Store** (`MicrosoftGame.Config`), sinon heuristique de dossier |
 | Jeux Xbox | Nom d'affichage, logo et exécutable lus dans le manifeste ; les packs de DLC sont écartés |
-| Choix de l'exécutable | Le binaire principal est élu par score ; les autres restent proposés en alternative |
+| ROMs | Fichiers `.nds`, `.3ds` et `.cci` cherchés dans les mêmes emplacements, vérifiés par leur en-tête. Titre et icône lus dans la ROM, puis titre officiel et cover retrouvés parmi les jeux IGDB de la console. Les ROMs absentes d'IGDB (homebrews, la plupart des ROM hacks) ne sont pas proposées, mais restent ajoutables à la main. Une ROM 3DS chiffrée n'est reconnue qu'à son nom de fichier. Azahar n'ouvre les `.3ds` que depuis sa version 2124.3 |
+| Choix de l'exécutable | Le lanceur livré avec le jeu (« launcher » dans son nom) passe en premier, sinon le binaire principal est élu par score ; les autres restent proposés en alternative |
 | Correction avant ajout | Titre éditable, exécutable interchangeable, dossier excluable des prochains scans |
 | Déduplication | Jeux déjà en bibliothèque, emplacements imbriqués et dossiers ignorés sont écartés |
 | Mémoire des refus | Les candidats laissés décochés ne sont plus reproposés — réinitialisable dans les paramètres |
@@ -132,11 +134,12 @@ Actifs uniquement lorsque la fenêtre d'Unified a le focus — rien n'est capté
 
 ### ⚙️ Paramètres
 
-Menu dédié accessible par l'engrenage de la barre d'en-tête, réparti en trois onglets. Chaque changement est persisté immédiatement.
+Menu dédié accessible par l'engrenage de la barre d'en-tête, réparti en quatre onglets. Chaque changement est persisté immédiatement.
 
 | Onglet | Paramètres |
 | --- | --- |
 | **Général** | Notifications, confirmation avant suppression, emplacements de recherche (+ « Scanner maintenant »), scan au démarrage, réinitialisation des mémoires de recherche |
+| **Émulateurs** | Émulateur de chaque console (Nintendo DS, Nintendo 3DS) : choix de l'exécutable, changement, retrait ; signalé s'il a disparu du disque |
 | **Apparence** | Thème sombre (bleu nuit, activé par défaut) ou clair, appliqué immédiatement — aussi basculable d'un clic par le bouton soleil / lune de la barre d'en-tête |
 | **Système** | Lancement au démarrage de Windows (désactivé par défaut ; Unified démarre alors discrètement dans la barre système), minimisation dans le tray, comportement au lancement d'un jeu, effacement des données utilisateur (avec confirmation ; la fenêtre se recharge aussitôt, sans redémarrage, sur une bibliothèque vide et les paramètres par défaut) |
 
@@ -230,8 +233,10 @@ Unified/
 │   ├── settings.ts           # Lecture / écriture des paramètres
 │   ├── windowState.ts        # Mémorisation de la géométrie de la fenêtre
 │   ├── covers.ts             # Cache des covers, téléchargement et protocole unified-cover://
+│   ├── emulators.ts          # Émulateur configuré pour chaque console
 │   ├── userData.ts           # Effacement des données utilisateur
 │   ├── preload.ts            # Contrat d'API exposé au renderer (window.ipcRenderer)
+│   ├── emulation/            # Registre des consoles, lecteurs de ROM (DS, 3DS), scan et lancement
 │   └── gameDb/               # Base de jeux : schéma, cascade de reconnaissance, rattachements manuels
 │
 ├── scripts/                  # Scripts de dev : sync IGDB (sync-db.ts), garde-fou du build (check-db.ts)
@@ -244,7 +249,7 @@ Unified/
 │   │   ├── library.vue       # Barre d'en-tête et grille de jeux
 │   │   ├── scan-dialog.vue   # Validation des candidats détectés
 │   │   └── settings.vue      # Paramètres par onglets
-│   ├── services/             # Composables (library, favorites, scan, settings, notification, shell)
+│   ├── services/             # Composables (library, favorites, emulators, scan, settings, notification, shell)
 │   ├── types/                # Types partagés du renderer (scan, paramètres)
 │   └── assets/               # Feuilles de style par écran
 │
@@ -285,7 +290,7 @@ Les données sont conservées en clair dans le dossier utilisateur d'Electron :
 | --- | --- |
 | `user-library.json` | Liste des jeux, chemins, icônes, dates de lancement, favoris, référence de la cover |
 | `covers/` | Covers téléchargées (une image JPEG par jeu) |
-| `settings.json` | Préférences, emplacements de recherche, jeux écartés et dossiers exclus |
+| `settings.json` | Préférences, émulateurs, emplacements de recherche, jeux écartés et dossiers exclus |
 | `window-state.json` | Taille, position et état maximisé de la fenêtre |
 
 Ces fichiers se trouvent dans :
@@ -327,7 +332,7 @@ Ces fichiers se trouvent dans :
 - [ ] Reconnaître un emplacement pointé trop haut (dossier contenant des dossiers de jeux)
 - [ ] Surveillance des emplacements (détection sans relancer l'application)
 - [ ] Détection des jeux désinstallés hors d'Unified (exécutable disparu) : signaler la vignette et proposer de la retirer
-- [ ] Reconnaissance des jeux via émulateur (ROMs et émulateur associé)
+- [x] Reconnaissance des jeux via émulateur (ROMs et émulateur associé) — Nintendo DS et 3DS
 - [ ] Prise en charge d'autres stores : **Epic Games**, **Ubisoft Connect** et **EA app** (ex-Origin) — lecture de leurs manifestes d'installation, comme pour Steam, GOG et Xbox
 - [ ] Jeux web installés comme applications **Chrome** / **Edge** (ex. PokéRogue) — repérés par leurs raccourcis du menu Démarrer et du Bureau
 - [ ] Jeux Android installés via **Google Play Jeux** sur PC — repérés par les raccourcis que crée Google Play Jeux

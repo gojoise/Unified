@@ -1,5 +1,6 @@
 import { ref, computed, onMounted } from 'vue';
 import { useLibrary, coverSrc } from '../services/library.service';
+import { useEmulators } from '../services/emulators.service';
 import { useFavorites } from '../services/favorites.service';
 import { useScan } from '../services/scan.service';
 import { revealInExplorer } from '../services/shell.service';
@@ -24,10 +25,12 @@ export default {
       useLibrary();
     const { isFavorite, toggle: toggleFavorite } = useFavorites();
     const { runScan } = useScan();
+    const { load: loadEmulators, consoleOf } = useEmulators();
     const settings = useSettingsStore();
 
     onMounted(() => {
       load();
+      loadEmulators();
     });
 
     /**
@@ -149,6 +152,7 @@ export default {
       onToggleFavorite: toggleFavorite,
       onAddGame: add,
       onScanGames,
+      consoleOf,
       onLaunchGame: launch,
       onDeleteConfirm,
       onDeleteCancel,

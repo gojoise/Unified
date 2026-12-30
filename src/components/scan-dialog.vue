@@ -42,7 +42,7 @@
           <template v-else>Recensement des dossiers…</template>
         </div>
         <div class="text-caption text-medium-emphasis">
-          {{ scan.progress.scanned }} / {{ scan.progress.total }} dossiers —
+          {{ scan.progress.scanned }} / {{ scan.progress.total }} éléments —
           {{ scan.progress.found }} jeu{{
             scan.progress.found > 1 ? 'x' : ''
           }}
@@ -95,7 +95,11 @@
                 class="mx-3"
                 contain
               ></v-img>
-              <v-icon v-else class="mx-3" size="40">mdi-application</v-icon>
+              <v-icon v-else class="mx-3" size="40">{{
+                entry.source === 'rom'
+                  ? sourceOf(entry).icon
+                  : 'mdi-application'
+              }}</v-icon>
             </template>
 
             <v-text-field
@@ -109,9 +113,7 @@
 
             <v-list-item-subtitle class="text-caption">
               {{ relativeExe(entry) }}
-              <span class="text-medium-emphasis">
-                — {{ entry.installDir }}</span
-              >
+              <span class="text-medium-emphasis"> — {{ folderOf(entry) }}</span>
             </v-list-item-subtitle>
 
             <template #append>
@@ -122,6 +124,17 @@
                 class="mr-2"
               >
                 {{ sourceOf(entry).label }}
+              </v-chip>
+
+              <v-chip
+                v-if="lacksEmulator(entry)"
+                size="x-small"
+                variant="tonal"
+                color="info"
+                prepend-icon="mdi-cog-off-outline"
+                class="mr-2"
+              >
+                Émulateur non configuré
               </v-chip>
 
               <v-chip

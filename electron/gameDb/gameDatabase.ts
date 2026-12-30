@@ -63,12 +63,20 @@ const RANKING = `
   EXISTS (SELECT 1 FROM game_platforms p WHERE p.game_id = g.id AND p.platform_id = ${PC_PLATFORM_ID}) DESC,
   g.popularity DESC`
 
+// Une ROM n'est cherchée que parmi les jeux de sa console, donnés en tableau
+// JSON d'ids : une requête préparée ne sait pas lier une liste de longueur variable.
+const ON_CONSOLE = `EXISTS (
+  SELECT 1 FROM game_platforms p
+  WHERE p.game_id = g.id AND p.platform_id IN (SELECT value FROM json_each(?)))`
+
 let statements: {
   byStore: StatementSync
   byId: StatementSync
   byKey: StatementSync
   steamAppId: StatementSync
   search: StatementSync
+  byKeyOnConsole: StatementSync
+  searchOnConsole: StatementSync
 } | null = null
 let bundleTypeId: number | null = null
 
@@ -131,6 +139,20 @@ export function openGameDatabase(filePath: string): void {
       WHERE game_names_fts MATCH ?
       ORDER BY ${RANKING}
       LIMIT ${SEARCH_LIMIT}`),
+    byKeyOnConsole: db.prepare(`
+      SELECT g.id, g.name, g.cover_image_id, g.game_type
+      FROM game_names n JOIN games g ON g.id = n.game_id
+      WHERE n.match_key = ? AND ${ON_CONSOLE}
+      ORDER BY n.is_primary DESC, g.popularity DESC
+      LIMIT 1`),
+    searchOnConsole: db.prepare(`
+      SELECT g.id, g.name, g.cover_image_id, g.game_type, n.match_key
+      FROM game_names_fts f
+        JOIN game_names n ON n.rowid = f.rowid
+        JOIN games g ON g.id = n.game_id
+      WHERE game_names_fts MATCH ? AND ${ON_CONSOLE}
+      ORDER BY g.popularity DESC
+      LIMIT ${SEARCH_LIMIT}`),
   }
 }
 
@@ -148,14 +170,8 @@ export function recognizeGame(hints: RecognitionHints): GameMatch | null {
     if (row && isSameGame(row, baseKey)) return toMatch(row, 'store')
   }
 
-  const override = overridesByKey.get(toMatchKey(hints.title))
-  if (override) {
-    const row = statements.byId.get(override.igdbId) as unknown as GameRow | undefined
-    if (row) {
-      const title = override.title === 'detected' ? hints.title : override.title
-      return toMatch(row, 'override', title)
-    }
-  }
+  const overridden = findOverride(hints.title)
+  if (overridden) return overridden
 
   const exact = statements.byKey.get(toMatchKey(hints.title)) as unknown as GameRow | undefined
   if (exact) return toMatch(exact, 'title')
@@ -165,8 +181,44 @@ export function recognizeGame(hints: RecognitionHints): GameMatch | null {
     if (row) return toMatch(row, 'suffix', row.name + suffix)
   }
 
-  const found = searchByPrefix(baseKey)
+  const { search } = statements
+  const found = searchByPrefix(baseKey, (match) => search.all(match))
   return found ? toMatch(found, 'search', suffix ? found.name + suffix : undefined) : null
+}
+
+/** Fiche désignée par un rattachement manuel, avec le titre qu'il impose. */
+function findOverride(detectedTitle: string): GameMatch | null {
+  const override = overridesByKey.get(toMatchKey(detectedTitle))
+  const row = override && (statements?.byId.get(override.igdbId) as unknown as GameRow | undefined)
+  if (!row) return null
+  return toMatch(row, 'override', override.title === 'detected' ? detectedTitle : override.title)
+}
+
+/**
+ * Reconnaît une ROM parmi les jeux de sa console. `titles` va du plus au moins
+ * fiable, mais un titre exact l'emporte toujours sur une recherche approchée :
+ * la bannière « Pokémon Mystery Dungeon » peut désigner plusieurs jeux, là où le
+ * nom de fichier qui la suit n'en désigne qu'un.
+ */
+export function recognizeRom(titles: string[], platformIds: number[]): GameMatch | null {
+  if (!statements) return null
+  const { byKeyOnConsole, searchOnConsole } = statements
+  const platforms = JSON.stringify(platformIds)
+  const keys = titles.map(toMatchKey).filter(Boolean)
+
+  for (const title of titles) {
+    const overridden = findOverride(title)
+    if (overridden) return overridden
+  }
+  for (const key of keys) {
+    const row = byKeyOnConsole.get(key, platforms) as unknown as GameRow | undefined
+    if (row) return toMatch(row, 'title')
+  }
+  for (const key of keys) {
+    const row = searchByPrefix(key, (match) => searchOnConsole.all(match, platforms))
+    if (row) return toMatch(row, 'search')
+  }
+  return null
 }
 
 /**
@@ -175,10 +227,10 @@ export function recognizeGame(hints: RecognitionHints): GameMatch | null {
  * sous-chaîne ferait trouver « Darkspore » à « Spore » et « Pokémon Zafiro » à
  * « Pokémon Z ». Le titre le plus court l'emporte, puis le classement SQL.
  */
-function searchByPrefix(key: string): GameRow | null {
-  if (key.length < MIN_SEARCH_LENGTH || !statements) return null
+function searchByPrefix(key: string, search: (match: string) => unknown[]): GameRow | null {
+  if (key.length < MIN_SEARCH_LENGTH) return null
 
-  const rows = statements.search.all(`"${key}"`) as unknown as (GameRow & { match_key: string })[]
+  const rows = search(`"${key}"`) as (GameRow & { match_key: string })[]
   const extraWords = (row: { match_key: string }) => row.match_key.split(' ').length
   const candidates = rows.filter((row) => row.match_key.startsWith(`${key} `))
   // Tri stable : à longueur égale, l'ordre du classement SQL est conservé.

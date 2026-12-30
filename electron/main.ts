@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Tray, Menu,shell,ipcMain,nativeTheme } from 'electron'
 import { fileURLToPath } from 'node:url'
-import { addGame,addGames,deleteGame,downloadPendingCovers,extractExeIcon,launchGame,loadLibrary,revealInExplorer,setGameFavorite } from './libraryManager'
+import { addGame,addGames,deleteGame,downloadPendingCovers,extractExeIcon,launchGame,loadLibrary,revealInExplorer,setGameFavorite,type GameSelection } from './libraryManager'
+import { chooseEmulator, listEmulators, removeEmulator } from './emulators'
 import { handleCoverProtocol, registerCoverScheme } from './covers'
 import { loadSettings, saveSettingValue, addSearchLocation, getSettingValue } from './settings'
 import { scanLocations, abortScan } from './gameScanner'
@@ -365,7 +366,7 @@ ipcMain.handle('scan-locations', (event, locations?: string[]) => {
 ipcMain.handle('abort-scan', () => {
   abortScan();
 });
-ipcMain.handle('add-games', async (_event, selections: { path: string; title?: string; gameIcon?: string }[]) => {
+ipcMain.handle('add-games', async (_event, selections: GameSelection[]) => {
   const added = await addGames(selections);
   refreshCovers();
   return added;
@@ -408,6 +409,16 @@ ipcMain.handle('suggest-search-locations', () => {
 });
 ipcMain.handle('get-setting-value', (_event, code: string) => {
   return getSettingValue(code);
+});
+// --- Handlers IPC : Émulateurs ---
+ipcMain.handle('list-emulators', () => {
+  return listEmulators();
+});
+ipcMain.handle('choose-emulator', (_event, platform: string) => {
+  return chooseEmulator(platform);
+});
+ipcMain.handle('remove-emulator', (_event, platform: string) => {
+  removeEmulator(platform);
 });
 ipcMain.handle('clear-user-data', () => {
   clearUserData(win);

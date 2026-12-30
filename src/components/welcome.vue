@@ -21,9 +21,9 @@
         </p>
         <p class="text-body-2 text-medium-emphasis mb-4">
           Nous avons présélectionné les dossiers où les jeux s'installent
-          d'habitude : Program Files, dossiers « Games » et bibliothèques Steam.
-          Retirez ceux qui ne vous concernent pas, ajoutez les vôtres ; la liste
-          reste modifiable dans les paramètres.
+          d'habitude : Program Files, dossiers « Games », bibliothèques Steam et
+          dossiers de ROMs. Retirez ceux qui ne vous concernent pas, ajoutez les
+          vôtres ; la liste reste modifiable dans les paramètres.
         </p>
 
         <div v-if="suggesting" class="py-6">

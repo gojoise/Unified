@@ -13,7 +13,9 @@ export async function loadLibrary(): Promise<any[]> {
 export async function addGame(): Promise<'added' | 'duplicate' | 'canceled'> {
   return window.ipcRenderer.addGame();
 }
-export async function launchGame(path: string): Promise<void> {
+export async function launchGame(
+  path: string
+): ReturnType<typeof window.ipcRenderer.launchGame> {
   return window.ipcRenderer.launchGame(path);
 }
 export async function deleteGame(path: string): Promise<void> {
@@ -32,7 +34,10 @@ export function coverSrc(game: { coverFile?: string }): string | null {
  */
 export function startCoverSync(): void {
   const { load } = useLibrary();
-  window.ipcRenderer.onLibraryChanged(() => load());
+  // Sans valeur de retour : le pont preload ne sait pas cloner celle de load().
+  window.ipcRenderer.onLibraryChanged(() => {
+    void load();
+  });
   window.addEventListener('online', () =>
     window.ipcRenderer.retryPendingCovers()
   );
@@ -97,7 +102,16 @@ export function useLibrary() {
     // Délai minimum pour que l'animation de chargement reste visible
     const minDelay = new Promise((resolve) => setTimeout(resolve, 2000));
     try {
-      await Promise.all([launchGame(path), minDelay]);
+      const result = await launchGame(path);
+      if (result.status !== 'launched') {
+        notifyError(
+          result.status === 'emulator-unset'
+            ? `Émulateur non configuré pour ${result.console}`
+            : `L'émulateur ${result.console} est introuvable`
+        );
+        return;
+      }
+      await minDelay;
       // Après l'animation seulement : la fenêtre ne s'efface pas avant que le
       // lancement soit confirmé, et l'échec laisse le launcher visible.
       await applyGameStartBehavior();
